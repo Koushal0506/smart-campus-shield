@@ -1,66 +1,109 @@
 {% extends "base.html" %}
+{% from "components/macros.html" import status_badge %}
 {% block title %}User Management - Smart Campus Shield AI{% endblock %}
+{% block breadcrumb %}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">User Management</li>
+  </ol>
+</nav>
+{% endblock %}
 {% block content %}
-<h1>User Management</h1>
+<h1 class="h4 fw-bold mb-3">User Management</h1>
 {% if error %}
-  <p style="color: #b91c1c;">{{ error }}</p>
+  <div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>
 {% endif %}
 {% if message %}
-  <p style="color: #15803d;">{{ message }}</p>
+  <div class="alert alert-success py-2 small" role="alert">{{ message }}</div>
 {% endif %}
 
-<h2>Create User</h2>
-<form method="post" action="{{ url_for('admin_users.users_create') }}">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-  <label>Name: <input name="name" type="text" required /></label>
-  <label>Email: <input name="email" type="email" required /></label>
-  <label>Role:
-    <select name="role">
-      {% for r in roles %}
-        <option value="{{ r }}">{{ r }}</option>
-      {% endfor %}
-    </select>
-  </label>
-  <label>Password: <input name="password" type="password" required /></label>
-  <label><input name="must_change_password" type="checkbox" checked /> Force password change</label>
-  <button type="submit">Create</button>
-</form>
+<div class="scs-card p-3 mb-4">
+  <h2 class="h6 fw-bold mb-3">Create User</h2>
+  <form method="post" action="{{ url_for('admin_users.users_create') }}" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="col-12 col-md-3">
+      <label for="create-name" class="form-label small">Name</label>
+      <input id="create-name" name="name" type="text" class="form-control form-control-sm" required />
+    </div>
+    <div class="col-12 col-md-3">
+      <label for="create-email" class="form-label small">Email</label>
+      <input id="create-email" name="email" type="email" class="form-control form-control-sm" required />
+    </div>
+    <div class="col-12 col-md-2">
+      <label for="create-role" class="form-label small">Role</label>
+      <select id="create-role" name="role" class="form-select form-select-sm">
+        {% for r in roles %}
+          <option value="{{ r }}">{{ r }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-2">
+      <label for="create-pw" class="form-label small">Password</label>
+      <input id="create-pw" name="password" type="password" class="form-control form-control-sm" required />
+    </div>
+    <div class="col-12 col-md-2">
+      <div class="form-check mb-1">
+        <input id="create-force" name="must_change_password" type="checkbox" class="form-check-input" checked />
+        <label for="create-force" class="form-check-label small">Force reset</label>
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm w-100">Create</button>
+    </div>
+  </form>
+</div>
 
-<h2>Existing Users</h2>
-<table border="1" cellpadding="6" cellspacing="0">
-  <thead>
-    <tr>
-      <th>Email</th>
-      <th>Name</th>
-      <th>Role</th>
-      <th>Active</th>
-      <th>Must Change PW</th>
-      <th>Actions</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for u in users %}
-    <tr>
-      <td>{{ u.email }}</td>
-      <td>{{ u.name }}</td>
-      <td>{{ u.role }}</td>
-      <td>{{ u.is_active }}</td>
-      <td>{{ u.must_change_password }}</td>
-      <td>
-        <form method="post" action="{{ url_for('admin_users.users_update', user_id=u._id) }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-          <select name="role">
-            {% for r in roles %}
-              <option value="{{ r }}" {% if u.role == r %}selected{% endif %}>{{ r }}</option>
-            {% endfor %}
-          </select>
-          <label><input type="checkbox" name="is_active" {% if u.is_active %}checked{% endif %} /> Active</label>
-          <label><input type="checkbox" name="force_password_reset" /> Force Reset</label>
-          <button type="submit">Save</button>
-        </form>
-      </td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
+<div class="scs-card p-3">
+  <h2 class="h6 fw-bold mb-3">Existing Users</h2>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th scope="col">Email</th>
+          <th scope="col">Name</th>
+          <th scope="col">Role</th>
+          <th scope="col">Status</th>
+          <th scope="col">Must Change PW</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>{{ u.email }}</td>
+          <td>{{ u.name }}</td>
+          <td>{{ u.role }}</td>
+          <td>
+            {% if u.is_active %}
+              {{ status_badge("Active", "online") }}
+            {% else %}
+              {{ status_badge("Inactive", "offline") }}
+            {% endif %}
+          </td>
+          <td>{{ "Yes" if u.must_change_password else "No" }}</td>
+          <td>
+            <form method="post" action="{{ url_for('admin_users.users_update', user_id=u._id) }}" class="d-flex flex-wrap gap-2 align-items-center">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <label for="role-{{ u._id }}" class="visually-hidden">Role for {{ u.email }}</label>
+              <select id="role-{{ u._id }}" name="role" class="form-select form-select-sm w-auto">
+                {% for r in roles %}
+                  <option value="{{ r }}" {% if u.role == r %}selected{% endif %}>{{ r }}</option>
+                {% endfor %}
+              </select>
+              <div class="form-check m-0">
+                <input id="active-{{ u._id }}" type="checkbox" name="is_active" class="form-check-input" {% if u.is_active %}checked{% endif %} />
+                <label for="active-{{ u._id }}" class="form-check-label small">Active</label>
+              </div>
+              <div class="form-check m-0">
+                <input id="reset-{{ u._id }}" type="checkbox" name="force_password_reset" class="form-check-input" />
+                <label for="reset-{{ u._id }}" class="form-check-label small">Force Reset</label>
+              </div>
+              <button type="submit" class="btn btn-outline-primary btn-sm">Save</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}

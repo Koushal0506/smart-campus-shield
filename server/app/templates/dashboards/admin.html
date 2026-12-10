@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state, stat_card %}
+{% block title %}Admin Dashboard - Smart Campus Shield AI{% endblock %}
+{% block breadcrumb %}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item active" aria-current="page">Admin Dashboard</li>
+  </ol>
+</nav>
+{% endblock %}
+{% block content %}
+<h1 class="h4 fw-bold mb-3">SOC Overview</h1>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-sm-6 col-xl">
+    {{ stat_card("Total Computers", summary.total_computers, "Registered workstations", "stat-total-computers") }}
+  </div>
+  <div class="col-12 col-sm-6 col-xl">
+    {{ stat_card("Online", summary.online_computers, "Heartbeat within 60s", "stat-online") }}
+  </div>
+  <div class="col-12 col-sm-6 col-xl">
+    {{ stat_card("Offline", summary.offline_computers, "No recent heartbeat", "stat-offline") }}
+  </div>
+  <div class="col-12 col-sm-6 col-xl">
+    {{ stat_card("Active Incidents", summary.active_incidents, "Open or acknowledged", "stat-active-incidents") }}
+  </div>
+  <div class="col-12 col-sm-6 col-xl">
+    {{ stat_card("Users", summary.users_count, "Dashboard accounts", "stat-users-count") }}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-6">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-3">Incidents (Last 7 Days)</h2>
+      <canvas id="chart-incidents-7d" class="d-none" aria-label="Incidents last 7 days chart"></canvas>
+      {{ empty_state("No incidents recorded yet", "Incidents will appear here once agents submit activity and detection rules run (Phases 6-7).", id="empty-incidents-7d") }}
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-3">Devices by Lab</h2>
+      <canvas id="chart-devices-by-lab" class="d-none" aria-label="Devices by lab chart"></canvas>
+      {{ empty_state("No devices registered yet", "Devices grouped by lab will appear here after lab and device registration (Phase 5).", id="empty-devices-by-lab") }}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts_extra %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+{% endblock %}

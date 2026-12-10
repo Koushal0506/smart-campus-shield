@@ -16,7 +16,9 @@ from app.models.db import init_db
 from app.models.indexes import ensure_indexes
 from app.routes.admin_users import admin_users_bp
 from app.routes.auth import auth_bp
+from app.routes.dashboard import dashboard_bp
 from app.routes.health import health_bp
+from app.security.permissions import role_has_permission
 from app.security.validators import ValidationError
 from app.services.user_service import create_user, has_super_admin
 
@@ -48,12 +50,47 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(health_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_users_bp)
+    app.register_blueprint(dashboard_bp)
     # Note for Phase 6: /api/agent/* blueprints authenticate via X-Device-Id + X-Api-Key
     # headers (not browser cookies) and will be explicitly exempted with csrf.exempt(agent_bp).
+    _register_context_processors(app)
     register_error_handlers(app)
     _register_cli_commands(app)
 
     return app
+
+
+def _register_context_processors(app: Flask) -> None:
+    """Inject role-aware navigation items and app version into all Jinja templates."""
+
+    @app.context_processor
+    def _inject_ui_context() -> dict[str, object]:
+        user = getattr(g, "current_user", None)
+        role = user.get("role") if isinstance(user, dict) else None
+
+        nav_items: list[dict[str, object]] = []
+        if role:
+            nav_items.append({"label": "Dashboard", "url": "/dashboard", "enabled": True})
+            if role_has_permission(role, "devices.view"):
+                nav_items.append({"label": "Devices & Labs", "url": "#", "enabled": False})
+            if role_has_permission(role, "incidents.view_all") or role_has_permission(role, "incidents.view_assigned"):
+                nav_items.append({"label": "Incidents", "url": "#", "enabled": False})
+            if role_has_permission(role, "timetable.manage"):
+                nav_items.append({"label": "Timetables", "url": "#", "enabled": False})
+            if role_has_permission(role, "reports.view"):
+                nav_items.append({"label": "Reports", "url": "#", "enabled": False})
+            if role_has_permission(role, "users.manage"):
+                nav_items.append({"label": "User Management", "url": "/admin/users", "enabled": True})
+            if role_has_permission(role, "audit.view"):
+                nav_items.append({"label": "Audit Logs", "url": "#", "enabled": False})
+            if role_has_permission(role, "settings.manage"):
+                nav_items.append({"label": "Settings", "url": "#", "enabled": False})
+            nav_items.append({"label": "Change Password", "url": "/change-password", "enabled": True})
+
+        return {
+            "nav_items": nav_items,
+            "app_version": "0.4.0-phase4",
+        }
 
 
 def _register_cli_commands(app: Flask) -> None:

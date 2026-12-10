@@ -1,3 +1,4 @@
+{% from "components/macros.html" import confirm_modal, toast_container %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,25 +6,78 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="csrf-token" content="{{ csrf_token() }}" />
   <title>{% block title %}Smart Campus Shield AI{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
+  {% block head_extra %}{% endblock %}
 </head>
 <body>
-  <header>
-    <strong>Smart Campus Shield AI</strong>
-    {% if g.current_user %}
-      | Signed in as {{ g.current_user.email }} ({{ g.current_user.role }})
-      | <a href="{{ url_for('auth.change_password') }}">Change Password</a>
-      {% if g.current_user.role in ['super_admin', 'college_admin'] %}
-        | <a href="{{ url_for('admin_users.users_list') }}">Manage Users</a>
+  <header class="scs-topbar navbar navbar-expand-lg px-3 py-2 sticky-top">
+    <div class="container-fluid px-0">
+      <div class="d-flex align-items-center gap-2">
+        {% if g.current_user %}
+          <button id="scs-sidebar-toggle"
+                  class="btn btn-outline-secondary btn-sm d-lg-none"
+                  type="button"
+                  aria-controls="scs-sidebar"
+                  aria-expanded="false"
+                  aria-label="Toggle navigation menu">
+            Menu
+          </button>
+        {% endif %}
+        <a class="scs-brand navbar-brand mb-0 h1 fs-6" href="{{ url_for('dashboard.index') if g.current_user else url_for('auth.login') }}">
+          Smart Campus Shield AI
+        </a>
+      </div>
+
+      {% if g.current_user %}
+        <div class="d-flex align-items-center gap-3">
+          <div class="text-end d-none d-sm-block">
+            <div class="small fw-semibold">{{ g.current_user.name }}</div>
+            <div class="small text-muted">{{ g.current_user.role }}</div>
+          </div>
+          <form method="post" action="{{ url_for('auth.logout') }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" class="btn btn-outline-secondary btn-sm">Logout</button>
+          </form>
+        </div>
       {% endif %}
-      | <form method="post" action="{{ url_for('auth.logout') }}" style="display:inline;">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-          <button type="submit">Logout</button>
-        </form>
-    {% endif %}
-    <hr />
+    </div>
   </header>
-  <main>
-    {% block content %}{% endblock %}
-  </main>
+
+  <div class="scs-shell">
+    {% if g.current_user %}
+      <nav id="scs-sidebar" class="scs-sidebar" aria-label="Primary navigation">
+        <div class="small text-uppercase text-muted fw-semibold px-2 mb-2">Navigation</div>
+        {% for item in nav_items %}
+          {% if item.enabled %}
+            <a class="scs-nav-link {% if request.path == item.url %}active{% endif %}" href="{{ item.url }}">
+              <span>{{ item.label }}</span>
+            </a>
+          {% else %}
+            <span class="scs-nav-link disabled" aria-disabled="true" title="Coming in a later phase">
+              <span>{{ item.label }}</span>
+              <span class="badge text-bg-light border">Soon</span>
+            </span>
+          {% endif %}
+        {% endfor %}
+      </nav>
+    {% endif %}
+
+    <main class="scs-main">
+      {% block breadcrumb %}{% endblock %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <footer class="scs-footer py-2 px-3 text-center">
+    Smart Campus Shield AI &middot; Version {{ app_version }} &middot; Authorized College Lab Monitoring
+  </footer>
+
+  {{ confirm_modal() }}
+  {{ toast_container() }}
+
+  <script src="{{ url_for('static', filename='vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts_extra %}{% endblock %}
 </body>
 </html>

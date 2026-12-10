@@ -1,0 +1,105 @@
+{# Reusable SOC UI component macros for Smart Campus Shield AI #}
+
+{% macro stat_card(title, value, subtitle="", test_id="") %}
+<div class="scs-card p-3 h-100" {% if test_id %}data-testid="{{ test_id }}"{% endif %}>
+  <div class="text-muted small fw-semibold text-uppercase">{{ title }}</div>
+  <div class="scs-stat-value mt-1">{{ value }}</div>
+  {% if subtitle %}
+    <div class="text-muted small mt-1">{{ subtitle }}</div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro status_badge(label, variant="info") %}
+<span class="badge rounded-pill scs-badge-{{ variant }}">{{ label }}</span>
+{% endmacro %}
+
+{% macro empty_state(title, description, id="") %}
+<div {% if id %}id="{{ id }}"{% endif %} class="text-center py-4 px-3 text-muted border rounded bg-light-subtle">
+  <div class="fw-semibold text-body">{{ title }}</div>
+  <div class="small mt-1">{{ description }}</div>
+</div>
+{% endmacro %}
+
+{% macro error_state(message) %}
+<div class="alert alert-danger mb-0" role="alert">
+  {{ message }}
+</div>
+{% endmacro %}
+
+{% macro loading_skeleton(lines=3) %}
+<div aria-hidden="true" class="py-2">
+  {% for _ in range(lines) %}
+    <div class="scs-skeleton mb-2"></div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro search_filter_bar(action_url, query_value="", placeholder="Search...") %}
+<form method="get" action="{{ action_url }}" class="row g-2 align-items-center mb-3">
+  <div class="col-12 col-sm-8 col-md-6">
+    <label for="scs-search-q" class="visually-hidden">Search</label>
+    <input id="scs-search-q" name="q" type="search" class="form-control form-control-sm"
+           value="{{ query_value }}" placeholder="{{ placeholder }}" />
+  </div>
+  <div class="col-auto">
+    <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+  </div>
+</form>
+{% endmacro %}
+
+{% macro data_table(headers, rows, empty_title="No records yet", empty_description="Data will appear here once available.", page=1, total_pages=1, base_url="") %}
+{% if rows %}
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          {% for h in headers %}
+            <th scope="col">{{ h }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {{ caller() }}
+      </tbody>
+    </table>
+  </div>
+  {% if total_pages > 1 and base_url %}
+    <nav aria-label="Table pagination" class="mt-3">
+      <ul class="pagination pagination-sm mb-0">
+        <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+          <a class="page-link" href="{{ base_url }}?page={{ page - 1 }}">Previous</a>
+        </li>
+        <li class="page-item disabled"><span class="page-link">{{ page }} / {{ total_pages }}</span></li>
+        <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+          <a class="page-link" href="{{ base_url }}?page={{ page + 1 }}">Next</a>
+        </li>
+      </ul>
+    </nav>
+  {% endif %}
+{% else %}
+  {{ empty_state(empty_title, empty_description) }}
+{% endif %}
+{% endmacro %}
+
+{% macro confirm_modal() %}
+<div class="modal fade" id="scsConfirmModal" tabindex="-1" aria-labelledby="scsConfirmModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="scsConfirmModalLabel" data-confirm-title>Confirm Action</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" data-confirm-body>Are you sure?</div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" data-confirm-ok>Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro toast_container() %}
+<div id="scs-toast-container" class="toast-container position-fixed bottom-0 end-0 p-3" aria-live="polite" aria-atomic="true"></div>
+{% endmacro %}

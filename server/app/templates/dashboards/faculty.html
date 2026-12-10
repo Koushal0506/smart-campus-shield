@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state %}
+{% block title %}Faculty Dashboard - Smart Campus Shield AI{% endblock %}
+{% block breadcrumb %}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item active" aria-current="page">Faculty Dashboard</li>
+  </ol>
+</nav>
+{% endblock %}
+{% block content %}
+<h1 class="h4 fw-bold mb-3">Faculty Workspace</h1>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-4">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-3">My Classes</h2>
+      {{ empty_state("No scheduled classes yet", "Approved timetable slots assigned to you will appear here after timetable OCR and approval (Phases 10-11).") }}
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-3">Live Lab Computers</h2>
+      {{ empty_state("No active lab workstations", "Live workstation status for your scheduled lab will appear here once agents connect (Phases 5-6).") }}
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-3">Alerts</h2>
+      {{ empty_state("No assigned alerts", "Restricted-activity alerts attributed to your lab slot will appear here after detection is enabled (Phases 7-11).") }}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -57,7 +57,7 @@ def login():
     elif is_safe_next_url(next_url):
         target = next_url
     else:
-        target = url_for("auth.change_password")
+        target = url_for("dashboard.index")
 
     if request.is_json:
         return jsonify({"ok": True, "redirect": target}), 200

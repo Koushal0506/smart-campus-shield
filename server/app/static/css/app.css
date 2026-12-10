@@ -1,0 +1,186 @@
+/* Smart Campus Shield AI - SOC Design System (Light Theme, Dark-Ready Tokens) */
+
+:root {
+  /* Primary & Neutral Palette */
+  --scs-primary: #1d4ed8;
+  --scs-primary-hover: #1e40af;
+  --scs-bg: #f8fafc;
+  --scs-surface: #ffffff;
+  --scs-surface-muted: #f1f5f9;
+  --scs-border: #cbd5e1;
+  --scs-text: #0f172a;
+  --scs-text-muted: #475569;
+
+  /* Semantic Status Colors (WCAG AA on light surface) */
+  --scs-success: #15803d;
+  --scs-success-bg: #dcfce7;
+  --scs-warning: #a16207;
+  --scs-warning-bg: #fef9c3;
+  --scs-danger: #b91c1c;
+  --scs-danger-bg: #fee2e2;
+  --scs-info: #0369a1;
+  --scs-info-bg: #e0f2fe;
+
+  /* Typography & Spacing */
+  --scs-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --scs-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --scs-radius: 0.5rem;
+  --scs-sidebar-width: 256px;
+}
+
+/* Dark-mode-ready tokens (reserved for future opt-in; no toggle in Phase 4) */
+[data-theme="dark"] {
+  --scs-bg: #0f172a;
+  --scs-surface: #1e293b;
+  --scs-surface-muted: #334155;
+  --scs-border: #475569;
+  --scs-text: #f8fafc;
+  --scs-text-muted: #cbd5e1;
+}
+
+body {
+  font-family: var(--scs-font-sans);
+  background-color: var(--scs-bg);
+  color: var(--scs-text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Visible keyboard focus ring across all interactive elements */
+:focus-visible {
+  outline: 3px solid var(--scs-primary);
+  outline-offset: 2px;
+}
+
+.scs-topbar {
+  background-color: var(--scs-surface);
+  border-bottom: 1px solid var(--scs-border);
+  z-index: 1030;
+}
+
+.scs-brand {
+  font-weight: 700;
+  color: var(--scs-text);
+  text-decoration: none;
+  letter-spacing: -0.01em;
+}
+
+.scs-shell {
+  display: flex;
+  flex: 1 1 auto;
+}
+
+.scs-sidebar {
+  width: var(--scs-sidebar-width);
+  flex-shrink: 0;
+  background-color: var(--scs-surface);
+  border-right: 1px solid var(--scs-border);
+  padding: 1rem 0.75rem;
+}
+
+.scs-nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--scs-radius);
+  color: var(--scs-text);
+  text-decoration: none;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  margin-bottom: 0.25rem;
+}
+
+.scs-nav-link:hover {
+  background-color: var(--scs-surface-muted);
+  color: var(--scs-primary);
+}
+
+.scs-nav-link.active {
+  background-color: #eff6ff;
+  color: var(--scs-primary);
+  font-weight: 600;
+}
+
+.scs-nav-link.disabled {
+  color: var(--scs-text-muted);
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+
+.scs-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 1.5rem;
+}
+
+.scs-card {
+  background-color: var(--scs-surface);
+  border: 1px solid var(--scs-border);
+  border-radius: var(--scs-radius);
+}
+
+.scs-stat-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.scs-badge-online {
+  background-color: var(--scs-success-bg);
+  color: var(--scs-success);
+}
+
+.scs-badge-offline {
+  background-color: var(--scs-surface-muted);
+  color: var(--scs-text-muted);
+}
+
+.scs-badge-critical,
+.scs-badge-high {
+  background-color: var(--scs-danger-bg);
+  color: var(--scs-danger);
+}
+
+.scs-badge-medium {
+  background-color: var(--scs-warning-bg);
+  color: var(--scs-warning);
+}
+
+.scs-badge-low,
+.scs-badge-info {
+  background-color: var(--scs-info-bg);
+  color: var(--scs-info);
+}
+
+.scs-skeleton {
+  background-color: var(--scs-surface-muted);
+  border-radius: 0.25rem;
+  height: 1rem;
+}
+
+.scs-footer {
+  background-color: var(--scs-surface);
+  border-top: 1px solid var(--scs-border);
+  color: var(--scs-text-muted);
+  font-size: 0.875rem;
+}
+
+/* Responsive collapsible sidebar below lg (992px) */
+@media (max-width: 991.98px) {
+  .scs-sidebar {
+    position: fixed;
+    top: 56px;
+    bottom: 0;
+    left: 0;
+    z-index: 1040;
+    transform: translateX(-100%);
+    transition: transform 0.15s ease-in-out;
+  }
+
+  .scs-sidebar.open {
+    transform: translateX(0);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.15);
+  }
+}
