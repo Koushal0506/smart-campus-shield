@@ -45,7 +45,23 @@ _DAY_KEYWORDS: dict[str, int] = {
     "saturday": 5, "sat": 5,
     "sunday": 6, "sun": 6,
 }
-_TIME_RANGE_RE = re.compile(r"([01]?\d|2[0-3]):([0-5]\d)\s*(?:-|to|–)\s*([01]?\d|2[0-3]):([0-5]\d)", re.IGNORECASE)
+_TIME_RANGE_RE = re.compile(
+    r"([01]?\d|2[0-3]):([0-5]\d)\s*(AM|PM)?\s*(?:-|to|–)\s*([01]?\d|2[0-3]):([0-5]\d)\s*(AM|PM)?",
+    re.IGNORECASE,
+)
+_BRANCH_RE = re.compile(r"\b(?:branch[:\s-]*)?(CSE|IT|ECE|EEE|ME|CE|AI|AIML|DS)\b", re.IGNORECASE)
+_SECTION_RE = re.compile(r"\b(?:section|sec)[:\s-]*([A-Z])\b", re.IGNORECASE)
+
+
+def _to_24h(hour_str: str, minute_str: str, ampm: str | None) -> str:
+    h = int(hour_str)
+    if ampm:
+        ap = ampm.upper()
+        if ap == "PM" and h < 12:
+            h += 12
+        elif ap == "AM" and h == 12:
+            h = 0
+    return f"{h:02d}:{minute_str}"
 
 WINDOWS_TESSERACT_HELP = (
     "Tesseract OCR binary was not found. On Windows, install Tesseract from "
@@ -209,7 +225,7 @@ def parse_ocr_lines_to_entries(
     default_branch: str = "",
     default_section: str = "",
 ) -> list[dict[str, Any]]:
-    """Extract timetable candidate entries from OCR lines and fuzzy-match master records."""
+    """Extract timetable candidate entries from OCR lines, fuzzy-match master records, and flag gaps."""
     faculty_docs = list_faculty(active_only=True, db=db)
     faculty_names = [f["name"] for f in faculty_docs]
     faculty_id_by_name = {f["name"]: str(f["_id"]) for f in faculty_docs}
@@ -218,17 +234,32 @@ def parse_ocr_lines_to_entries(
     subject_codes = [s["code"] for s in subject_docs]
 
     lab_docs = list_labs()
-    lab_names = [l["name"] for l in lab_docs]
-    lab_code_by_name = {l["name"]: l["lab_code"] for l in lab_docs}
+    lab_choices: list[str] = []
+    lab_code_by_choice: dict[str, str] = {}
+    for l in lab_docs:
+        lab_choices.append(l["name"])
+        lab_code_by_choice[l["name"]] = l["lab_code"]
+        if l["lab_code"] not in lab_code_by_choice:
+            lab_choices.append(l["lab_code"])
+            lab_code_by_choice[l["lab_code"]] = l["lab_code"]
 
     extracted: list[dict[str, Any]] = []
     current_day = 0
+    current_branch = default_branch
+    current_section = default_section
 
     for line in lines:
         text = str(line.get("text") or "").strip()
         if not text:
             continue
         ocr_conf = float(line.get("conf", 80.0))
+
+        b_hit = _BRANCH_RE.search(text)
+        if b_hit and not current_branch:
+            current_branch = b_hit.group(1).upper()
+        s_hit = _SECTION_RE.search(text)
+        if s_hit and not current_section:
+            current_section = s_hit.group(1).upper()
 
         lower_tokens = re.findall(r"[a-z]+", text.lower())
         for tok in lower_tokens:
@@ -240,19 +271,51 @@ def parse_ocr_lines_to_entries(
         if not time_match:
             continue
 
-        s_h, s_m, e_h, e_m = time_match.groups()
-        start_time = f"{int(s_h):02d}:{s_m}"
-        end_time = f"{int(e_h):02d}:{e_m}"
-        session_type = "practical" if "practical" in text.lower() or "lab" in text.lower() else "theory"
+        s_h, s_m, s_ap, e_h, e_m, e_ap = time_match.groups()
+        start_time = _to_24h(s_h, s_m, s_ap)
+        end_time = _to_24h(e_h, e_m, e_ap)
+        session_type = "practical" if ("practical" in text.lower() or "lab" in text.lower()) else "theory"
 
         subj_match = fuzzy_match_value(text, subject_codes, ocr_conf=ocr_conf)
         fac_match = fuzzy_match_value(text, faculty_names, ocr_conf=ocr_conf)
-        lab_match = fuzzy_match_value(text, lab_names, ocr_conf=ocr_conf) if session_type == "practical" else {"value": "", "score": 100.0, "confidence": "High"}
+        lab_match = (
+            fuzzy_match_value(text, lab_choices, ocr_conf=ocr_conf)
+            if session_type == "practical"
+            else {"value": "", "score": 100.0, "confidence": "High"}
+        )
+
+        lab_code = lab_code_by_choice.get(lab_match["value"], "")
+        missing_fields: list[str] = []
+        if not current_branch:
+            missing_fields.append("branch")
+        if not current_section:
+            missing_fields.append("section")
+        if not subj_match["value"]:
+            missing_fields.append("subject_code")
+        if not fac_match["value"]:
+            missing_fields.append("faculty_name")
+        if session_type == "practical" and not lab_code:
+            missing_fields.append("lab_code")
+
+        ambiguous_fields: list[str] = []
+        if subj_match["confidence"] != "High":
+            ambiguous_fields.append("subject_code")
+        if fac_match["confidence"] != "High":
+            ambiguous_fields.append("faculty_name")
+        if session_type == "practical" and lab_match["confidence"] != "High":
+            ambiguous_fields.append("lab_code")
+
+        if missing_fields or "Low" in {subj_match["confidence"], fac_match["confidence"], lab_match["confidence"]}:
+            overall_conf = "Low"
+        elif ambiguous_fields:
+            overall_conf = "Medium"
+        else:
+            overall_conf = "High"
 
         extracted.append(
             {
-                "branch": default_branch,
-                "section": default_section,
+                "branch": current_branch,
+                "section": current_section,
                 "day_of_week": current_day,
                 "start_time": start_time,
                 "end_time": end_time,
@@ -264,8 +327,12 @@ def parse_ocr_lines_to_entries(
                 "faculty_score": fac_match["score"],
                 "faculty_confidence": fac_match["confidence"],
                 "session_type": session_type,
-                "lab_code": lab_code_by_name.get(lab_match["value"], ""),
+                "lab_code": lab_code,
                 "lab_confidence": lab_match["confidence"],
+                "missing_fields": missing_fields,
+                "ambiguous_fields": ambiguous_fields,
+                "confidence_level": overall_conf,
+                "needs_review": bool(missing_fields or ambiguous_fields),
                 "raw_line": text[:200],
             }
         )
@@ -361,12 +428,21 @@ def run_ocr_job(
             default_branch=job.get("branch", ""),
             default_section=job.get("section", ""),
         )
+        from app.ai.orchestrator import get_ai_orchestrator
+
+        post_summary = get_ai_orchestrator().dispatch(
+            "ocr_postprocess",
+            {"entries": entries},
+            use_cache=False,
+        )
         target_db["ocr_jobs"].update_one(
             {"_id": job_id},
             {
                 "$set": {
                     "status": "done",
                     "extracted_entries": entries,
+                    "ocr_review_summary": post_summary,
+                    "requires_human_approval": True,
                     "raw_line_count": len(all_lines),
                     "completed_at": datetime.now(timezone.utc),
                 }

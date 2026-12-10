@@ -61,7 +61,12 @@
                   <div class="small text-muted">{{ e.faculty_confidence }} ({{ e.faculty_score }}%)</div>
                 </td>
                 <td><select name="session_type" class="form-select form-select-sm">{% for st in session_types %}<option value="{{ st }}" {% if e.session_type == st %}selected{% endif %}>{{ st }}</option>{% endfor %}</select></td>
-                <td><select name="lab_code" class="form-select form-select-sm"><option value="">None</option>{% for l in labs %}<option value="{{ l.lab_code }}" {% if e.lab_code == l.lab_code %}selected{% endif %}>{{ l.name }}</option>{% endfor %}</select></td>
+                <td class="{% if e.lab_confidence == 'Low' or 'lab_code' in (e.missing_fields or []) %}table-warning{% endif %}">
+                  <select name="lab_code" class="form-select form-select-sm"><option value="">None</option>{% for l in labs %}<option value="{{ l.lab_code }}" {% if e.lab_code == l.lab_code %}selected{% endif %}>{{ l.name }}</option>{% endfor %}</select>
+                  {% if e.missing_fields or e.ambiguous_fields %}
+                    <div class="small text-danger">Review: {{ (e.missing_fields or [])|join(', ') }} {{ (e.ambiguous_fields or [])|join(', ') }}</div>
+                  {% endif %}
+                </td>
                 <td><button type="button" class="btn btn-outline-danger btn-sm" onclick="this.closest('tr').remove()">X</button></td>
               </tr>
               {% endfor %}
