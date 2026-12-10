@@ -1,11 +1,270 @@
-"""AI Orchestrator: coordinates rule engine, TF-IDF title/domain classifier, IsolationForest, and optional LLM."""
+"""Centralized AI Orchestrator managing local ML, risk, OCR helpers, and optional LLM providers."""
 
 from __future__ import annotations
 
-from typing import Any
+from collections import OrderedDict
+import hashlib
+import json
+import logging
+import threading
+import time
+from typing import Any, Callable
 
+from app.ai.anomaly import evaluate_device_anomaly
 from app.ai.llm_explainer import explain_incident_optional
 from app.ai.title_analyzer import analyze_title_and_domain
+
+_LOGGER = logging.getLogger("scs.ai.orchestrator")
+
+SUPPORTED_AI_TASKS: frozenset[str] = frozenset(
+    {
+        "classify_activity",
+        "detect_anomaly",
+        "risk_analysis",
+        "explain_incident",
+        "summarize_report",
+        "admin_qa",
+        "ocr_postprocess",
+    }
+)
+
+
+class AIOrchestrator:
+    """Unified router for all AI/ML/LLM tasks with provider toggles, fallbacks, and dedupe cache."""
+
+    def __init__(
+        self,
+        *,
+        enabled_providers: dict[str, bool] | None = None,
+        primary_llm: str = "none",
+        fallback_llm: str = "none",
+        cache_max_size: int = 256,
+        llm_fn: Callable[..., str | None] = explain_incident_optional,
+    ) -> None:
+        self.enabled_providers: dict[str, bool] = {
+            "local_ml": True,
+            "isolation_forest": True,
+            "risk_engine": True,
+            "ocr_matcher": True,
+            "gemini": True,
+            "groq": True,
+        }
+        if enabled_providers:
+            self.enabled_providers.update(enabled_providers)
+        self.primary_llm = primary_llm
+        self.fallback_llm = fallback_llm
+        self._llm_fn = llm_fn
+        self._cache_max_size = max(16, int(cache_max_size))
+        self._cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def set_provider_enabled(self, provider: str, enabled: bool) -> None:
+        self.enabled_providers[provider] = bool(enabled)
+
+    def _cache_key(self, task_type: str, payload: dict[str, Any]) -> str:
+        raw = json.dumps({"task": task_type, "payload": payload}, sort_keys=True, default=str)
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    def _get_cached(self, key: str) -> dict[str, Any] | None:
+        with self._lock:
+            val = self._cache.get(key)
+            if val is not None:
+                self._cache.move_to_end(key)
+                return dict(val)
+        return None
+
+    def _put_cached(self, key: str, result: dict[str, Any]) -> None:
+        with self._lock:
+            self._cache[key] = dict(result)
+            self._cache.move_to_end(key)
+            while len(self._cache) > self._cache_max_size:
+                self._cache.popitem(last=False)
+
+    def dispatch(
+        self,
+        task_type: str,
+        payload: dict[str, Any],
+        *,
+        use_cache: bool = True,
+    ) -> dict[str, Any]:
+        """Route an AI task to the appropriate local or optional external provider."""
+        if task_type not in SUPPORTED_AI_TASKS:
+            raise ValueError(f"Unsupported AI task: {task_type}")
+
+        # Avoid caching tasks carrying live callables (detect_anomaly) or mutable DB handles.
+        cacheable = use_cache and task_type in {
+            "classify_activity",
+            "explain_incident",
+            "summarize_report",
+            "admin_qa",
+            "ocr_postprocess",
+        }
+        ckey = self._cache_key(task_type, payload) if cacheable else ""
+        if cacheable:
+            hit = self._get_cached(ckey)
+            if hit is not None:
+                hit["cached"] = True
+                return hit
+
+        t0 = time.perf_counter()
+        try:
+            if task_type == "classify_activity":
+                res = self._handle_classify(payload)
+            elif task_type == "detect_anomaly":
+                res = self._handle_anomaly(payload)
+            elif task_type == "risk_analysis":
+                res = self._handle_risk(payload)
+            elif task_type == "explain_incident":
+                res = self._handle_explain_incident(payload)
+            elif task_type == "summarize_report":
+                res = self._handle_summarize_report(payload)
+            elif task_type == "admin_qa":
+                res = self._handle_admin_qa(payload)
+            else:
+                res = self._handle_ocr_postprocess(payload)
+
+            res["cached"] = False
+            res["latency_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+            _LOGGER.info(
+                "AI task=%s provider=%s outcome=success cached=%s latency_ms=%.2f",
+                task_type,
+                res.get("provider", "unknown"),
+                res["cached"],
+                res["latency_ms"],
+            )
+            if cacheable:
+                self._put_cached(ckey, res)
+            return res
+        except Exception as exc:
+            _LOGGER.error("AI task=%s failed safely: %s", task_type, exc.__class__.__name__)
+            return {
+                "ok": False,
+                "task": task_type,
+                "provider": "none",
+                "error": str(exc),
+                "cached": False,
+            }
+
+    def _handle_classify(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if not self.enabled_providers.get("local_ml", True):
+            return {
+                "ok": True,
+                "provider": "disabled",
+                "model_available": False,
+                "label": "unknown",
+                "confidence": 0.0,
+                "needs_review": True,
+                "explanation": "Local ML classifier is disabled.",
+            }
+        res = analyze_title_and_domain(
+            app_name=payload.get("app_name"),
+            window_title=payload.get("window_title"),
+            domain=payload.get("domain"),
+            confidence_threshold=float(payload.get("confidence_threshold", 0.65)),
+        )
+        res["ok"] = True
+        res["provider"] = "local_ml"
+        return res
+
+    def _handle_anomaly(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if not self.enabled_providers.get("isolation_forest", True):
+            return {"ok": True, "provider": "disabled", "anomaly": False, "reason": "provider_disabled"}
+        res = evaluate_device_anomaly(
+            payload.get("samples") or [],
+            is_restricted_fn=payload.get("is_restricted_fn"),
+            off_hours_fn=payload.get("off_hours_fn"),
+            outside_schedule_fn=payload.get("outside_schedule_fn"),
+        )
+        res["ok"] = True
+        res["provider"] = "isolation_forest"
+        return res
+
+    def _handle_risk(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if not self.enabled_providers.get("risk_engine", True):
+            return {"ok": True, "provider": "disabled", "risk_score": 0, "risk_factors": []}
+        from app.services.detection_service import compute_risk_score
+
+        score, factors = compute_risk_score(
+            category=str(payload.get("category") or "game"),
+            accumulated_seconds=int(payload.get("accumulated_seconds", 10)),
+            prior_incidents_24h=int(payload.get("prior_incidents_24h", 0)),
+            off_hours=bool(payload.get("off_hours", False)),
+            practical_session=bool(payload.get("practical_session", False)),
+            anomaly_flagged=bool(payload.get("anomaly_flagged", False)),
+        )
+        return {"ok": True, "provider": "risk_engine", "risk_score": score, "risk_factors": factors}
+
+    def _try_llm_with_fallback(self, payload: dict[str, Any], primary: str, fallback: str) -> tuple[str | None, str]:
+        for cand in (primary, fallback):
+            if cand in {"gemini", "groq"} and self.enabled_providers.get(cand, True):
+                try:
+                    text = self._llm_fn(
+                        category=str(payload.get("category") or "policy"),
+                        app_name=str(payload.get("app_name") or ""),
+                        window_title=str(payload.get("window_title") or ""),
+                        domain=payload.get("domain"),
+                        risk_score=int(payload.get("risk_score", 0)),
+                        provider=cand,
+                    )
+                    if text:
+                        return text, cand
+                except Exception as exc:
+                    _LOGGER.warning("LLM provider %s failed (%s); trying fallback.", cand, exc.__class__.__name__)
+        return None, "local_fallback"
+
+    def _handle_explain_incident(self, payload: dict[str, Any]) -> dict[str, Any]:
+        base = str(payload.get("base_explanation") or "Detected policy or AI threshold match.")
+        primary = str(payload.get("llm_provider") or self.primary_llm or "none")
+        fallback = str(payload.get("fallback_provider") or self.fallback_llm or "none")
+        llm_text, used_prov = self._try_llm_with_fallback(payload, primary, fallback)
+        return {
+            "ok": True,
+            "provider": used_prov,
+            "explanation": llm_text or base,
+            "fallback_used": llm_text is None,
+        }
+
+    def _handle_summarize_report(self, payload: dict[str, Any]) -> dict[str, Any]:
+        title = str(payload.get("title") or "Report")
+        summary = payload.get("summary") or {}
+        row_count = int(summary.get("row_count", 0))
+        total_inc = int(summary.get("total_incidents", row_count))
+        text = (
+            f"{title}: {total_inc} incident(s) across {row_count} row(s) "
+            f"({summary.get('window_start', 'N/A')} to {summary.get('window_end', 'N/A')})."
+        )
+        return {"ok": True, "provider": "local_summary", "summary_text": text}
+
+    def _handle_admin_qa(self, payload: dict[str, Any]) -> dict[str, Any]:
+        question = str(payload.get("question") or "").strip()
+        stats = payload.get("stats") or {}
+        if not question:
+            return {"ok": True, "provider": "local_qa", "answer": "Please provide a question."}
+        answer = (
+            f"Current system snapshot: {stats.get('total_computers', 0)} computers "
+            f"({stats.get('online_computers', 0)} online), {stats.get('active_incidents', 0)} active incidents."
+        )
+        return {"ok": True, "provider": "local_qa", "answer": answer}
+
+    def _handle_ocr_postprocess(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if not self.enabled_providers.get("ocr_matcher", True):
+            return {"ok": True, "provider": "disabled", "entries": payload.get("entries") or []}
+        entries = list(payload.get("entries") or [])
+        low_conf = sum(1 for e in entries if e.get("confidence_level") == "Low")
+        return {
+            "ok": True,
+            "provider": "ocr_matcher",
+            "entry_count": len(entries),
+            "low_confidence_count": low_conf,
+            "requires_human_approval": True,
+        }
+
+
+_DEFAULT_ORCHESTRATOR = AIOrchestrator()
+
+
+def get_ai_orchestrator() -> AIOrchestrator:
+    return _DEFAULT_ORCHESTRATOR
 
 
 def orchestrate_ai_classification(
@@ -15,12 +274,16 @@ def orchestrate_ai_classification(
     domain: str | None,
     confidence_threshold: float = 0.65,
 ) -> dict[str, Any]:
-    """Run local ML title + domain classification without external LLM calls."""
-    return analyze_title_and_domain(
-        app_name=app_name,
-        window_title=window_title,
-        domain=domain,
-        confidence_threshold=confidence_threshold,
+    """Run local ML title + domain classification through the centralized orchestrator."""
+    return _DEFAULT_ORCHESTRATOR.dispatch(
+        "classify_activity",
+        {
+            "app_name": app_name,
+            "window_title": window_title,
+            "domain": domain,
+            "confidence_threshold": confidence_threshold,
+        },
+        use_cache=False,
     )
 
 
@@ -34,16 +297,20 @@ def generate_significant_incident_explanation(
     base_explanation: str,
     llm_provider: str = "none",
 ) -> str:
-    """Enhance explanation with optional Gemini/Groq for significant incidents only."""
+    """Enhance explanation with optional Gemini/Groq via orchestrator for significant incidents only."""
     if risk_score >= 60 and llm_provider in {"gemini", "groq"}:
-        llm_text = explain_incident_optional(
-            category=category,
-            app_name=app_name,
-            window_title=window_title,
-            domain=domain,
-            risk_score=risk_score,
-            provider=llm_provider,
+        res = _DEFAULT_ORCHESTRATOR.dispatch(
+            "explain_incident",
+            {
+                "category": category,
+                "app_name": app_name,
+                "window_title": window_title,
+                "domain": domain,
+                "risk_score": risk_score,
+                "base_explanation": base_explanation,
+                "llm_provider": llm_provider,
+                "fallback_provider": "groq" if llm_provider == "gemini" else "gemini",
+            },
         )
-        if llm_text:
-            return llm_text
+        return str(res.get("explanation") or base_explanation)
     return base_explanation
