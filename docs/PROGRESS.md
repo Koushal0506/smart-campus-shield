@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 24 — End-to-End Testing and Bug Fixing (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 25 — Final Deployment, Documentation and Demonstration (`Implemented, awaiting verification`)
 - **API Contract Version:** `v2 (frozen)`
-- **Integration Status:** Single-laptop E2E & Contract v2 verified (`docs/TEST_RESULTS.md`)
-- **Deployment Status:** Local single-laptop integrated; one-folder PyInstaller bundle ready
-- **Next Task:** Begin **Phase 25 — Final Documentation, Demo Script & Project Guide Handover**.
+- **Integration Status:** Single-laptop E2E & Contract v2 verified (`docs/INTEGRATION_REPORT.md`, `docs/TEST_RESULTS.md`)
+- **Deployment Status:** Local single-laptop integrated; one-folder PyInstaller bundle & 8 handover docs ready
+- **Next Task:** Complete user-reported visual/Chrome walkthrough (`docs/DEMO_SCRIPT.md`), then tag release `v1.0.0`.
 
 ---
 
@@ -51,7 +51,7 @@
 | :--- | :--- | :--- |
 | **Phase 23** | End-to-End Two-Laptop LAN Integration & Contract v2 Verification | **Implemented, awaiting verification** *(adapted to single-laptop integration)* |
 | **Phase 24** | Security Audit (`pip-audit`, RBAC, Input Validation, Regression Tests) | **Implemented, awaiting verification** |
-| **Phase 25** | Final Documentation, Demo Script (see `docs/DEMO_DATA.md`) & Project Guide Handover | Pending |
+| **Phase 25** | Final Documentation, Demo Script (see `docs/DEMO_DATA.md`) & Project Guide Handover | **Implemented, awaiting verification** |
 
 ---
 
@@ -84,6 +84,7 @@
 - Packaging & Lab Deployment (`agent/scripts/scs_agent.spec`, `build.ps1`, `install.ps1`, `uninstall.ps1`, `agent/assets/`): one-folder PyInstaller bundle + `build_manifest.json` SHA-256 hashes, reversible user-session installer/uninstaller, 5 deployment/troubleshooting docs (`INSTALL_GUIDE.md`, `UNINSTALL_GUIDE.md`, `CHROME_DEPLOYMENT.md`, `LAB_ROLLOUT.md`, `AGENT_TROUBLESHOOTING.md`), and Phase 22 `pytest` suite
 - Single-Laptop Integration & Contract v2 Verification (`tools/contract_check.py`, `server/tests/test_phase23_integration.py`, `docs/INTEGRATION_REPORT.md`)
 - End-to-End Testing & Bug Fixing (`server/tests/test_phase24_e2e_boundaries.py`, `docs/TEST_PLAN.md`, `docs/TEST_RESULTS.md`, `pip-audit`, JS syntax checks)
+- Final Handover & Viva Package (`docs/INSTALLATION_MANUAL.md`, `docs/USER_MANUAL.md`, `docs/TECHNICAL_DOCUMENTATION.md`, `docs/KNOWN_LIMITATIONS.md`, `docs/PRIVACY_AND_CONSENT.md`, `docs/PRESENTATION_OUTLINE.md`, `docs/DEMO_SCRIPT.md`, `docs/VIVA_QA.md`)
 
 ---
 
@@ -138,3 +139,4 @@
 | 2026-12-11 | Phase 22 | Implemented one-folder PyInstaller packaging (`scs_agent.spec`, `build.ps1`, `app_icon.ico`, `version_info.txt`, `consent_notice.txt`, SHA-256 `build_manifest.json`), reversible `install.ps1` & `uninstall.ps1`, 5 deployment/troubleshooting docs (`INSTALL_GUIDE.md`, `UNINSTALL_GUIDE.md`, `CHROME_DEPLOYMENT.md`, `LAB_ROLLOUT.md`, `AGENT_TROUBLESHOOTING.md`), and Phase 22 `pytest` suite. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 23 | Created `tools/contract_check.py` (Contract v2 live & self-test verifier), `server/tests/test_phase23_integration.py` (live HTTP Flask + MongoDB + 2-min rule + faculty + commands + key-regen integration), and `docs/INTEGRATION_REPORT.md`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 24 | Implemented `server/tests/test_phase24_e2e_boundaries.py` (15-step workflow, 119s vs 120s two-minute boundary, 3-device simulation), ran full agent `pytest` (27 passed), server `pytest`, `pip-audit` (0 vulns), and JS syntax checks (`5/5 OK`); created `docs/TEST_PLAN.md` & `docs/TEST_RESULTS.md`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-11 | Phase 25 | Created final documentation & handover suite (`INSTALLATION_MANUAL.md`, `USER_MANUAL.md`, `TECHNICAL_DOCUMENTATION.md`, `KNOWN_LIMITATIONS.md`, `PRIVACY_AND_CONSENT.md`, `PRESENTATION_OUTLINE.md`, `DEMO_SCRIPT.md`, `VIVA_QA.md`), fixed Chrome DNR `type: block` fallback in `service_worker.js`, and ran final regression (`27 passed` agent; `79 passed, 1 skipped` server). Set Phase 25 to `Implemented, awaiting verification`. | Senior Software Architect |

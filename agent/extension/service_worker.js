@@ -7,7 +7,7 @@ let lastBlocklistSyncMs = 0;
 
 async function maybeQuickSyncBlocklist() {
   const now = Date.now();
-  if (now - lastBlocklistSyncMs >= 5000) {
+  if (now - lastBlocklistSyncMs >= 3000) {
     lastBlocklistSyncMs = now;
     await syncBlocklistAndHealth();
   }
@@ -126,7 +126,7 @@ async function syncBlocklistAndHealth() {
 
     if (!unchanged) {
       const removeRuleIds = existing.map((r) => r.id);
-      const addRules = uniqueDomains.map((dom, idx) => ({
+      const redirectRules = uniqueDomains.map((dom, idx) => ({
         id: idx + 1,
         priority: 1,
         action: {
@@ -139,7 +139,21 @@ async function syncBlocklistAndHealth() {
           resourceTypes: ["main_frame"]
         }
       }));
-      await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules });
+      try {
+        await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules: redirectRules });
+      } catch (_) {
+        // Chrome MV3 requires broad host_permissions for DNR redirect; fall back to network block.
+        const blockRules = uniqueDomains.map((dom, idx) => ({
+          id: idx + 1,
+          priority: 1,
+          action: { type: "block" },
+          condition: {
+            requestDomains: [dom],
+            resourceTypes: ["main_frame"]
+          }
+        }));
+        await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules: blockRules });
+      }
     }
     await setBadgeStatus(true, `Connected (${uniqueDomains.length} blocked domain(s))`);
   } catch (_) {
@@ -176,6 +190,7 @@ chrome.tabs.onActivated.addListener(async (activeInfo) => {
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (tab.active && (changeInfo.url || changeInfo.status === "complete")) {
     await postBrowserEvent("tab_updated", changeInfo.url || tab.url || null);
+    await maybeQuickSyncBlocklist();
   }
 });
 
@@ -191,6 +206,7 @@ chrome.windows.onFocusChanged.addListener(async (windowId) => {
     const tabs = await chrome.tabs.query({ active: true, windowId });
     const activeUrl = tabs.length > 0 ? tabs[0].url || null : null;
     await postBrowserEvent("window_focus", activeUrl);
+    await maybeQuickSyncBlocklist();
   } catch (_) {
     // Ignore transient window lookup errors.
   }
