@@ -278,7 +278,13 @@ def evaluate_sample(sample: dict[str, Any], *, db: Database, cfg: dict[str, Any]
         confidence_threshold=threshold,
     )
     if not ai_res.get("model_available"):
-        return {"restricted": False, "source": "none", "confidence": 0.0, "explanation": ai_res["explanation"]}
+        return {
+            "restricted": False,
+            "source": "none",
+            "confidence": 0.0,
+            "model_version": str(ai_res.get("model_version") or "unavailable"),
+            "explanation": ai_res["explanation"],
+        }
 
     if ai_res.get("needs_review"):
         text = build_feature_text(sample.get("app_name"), sample.get("window_title"), sample.get("domain"))
@@ -301,6 +307,7 @@ def evaluate_sample(sample: dict[str, Any], *, db: Database, cfg: dict[str, Any]
             "restricted": False,
             "source": "needs_review",
             "confidence": ai_res["confidence"],
+            "model_version": str(ai_res.get("model_version") or "latest"),
             "explanation": ai_res["explanation"],
             "needs_review": True,
         }
@@ -313,6 +320,7 @@ def evaluate_sample(sample: dict[str, Any], *, db: Database, cfg: dict[str, Any]
             "matched_rule": f"ai:{label} ({ai_res['confidence']:.2f})",
             "source": "ai",
             "confidence": float(ai_res["confidence"]),
+            "model_version": str(ai_res.get("model_version") or "latest"),
             "explanation": ai_res["explanation"],
             "needs_review": False,
         }
@@ -321,6 +329,7 @@ def evaluate_sample(sample: dict[str, Any], *, db: Database, cfg: dict[str, Any]
         "restricted": False,
         "source": "ai_safe",
         "confidence": float(ai_res["confidence"]),
+        "model_version": str(ai_res.get("model_version") or "latest"),
         "explanation": ai_res["explanation"],
     }
 
@@ -380,12 +389,25 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
     recent_docs = list(
         target_db["activity"].find({"device_id": device_id}).sort("timestamp", ASCENDING).limit(50)
     )
+    from app.services.timetable_service import get_active_entry
+
+    def _outside_schedule(s: dict[str, Any]) -> bool:
+        b = str(s.get("branch") or "")
+        sec = str(s.get("section") or "")
+        ts_val = s.get("timestamp")
+        if not b or not sec or not isinstance(ts_val, datetime):
+            return _is_off_hours(ts_val, cfg) if isinstance(ts_val, datetime) else False
+        return get_active_entry(b, sec, str(s.get("lab_code") or ""), ts_val, db=target_db) is None
+
     anom_result = evaluate_device_anomaly(
         recent_docs,
         is_restricted_fn=lambda s: _match_deterministic_rule(s, target_db) is not None,
         off_hours_fn=lambda dt: _is_off_hours(dt, cfg),
+        outside_schedule_fn=_outside_schedule,
     )
     anomaly_flagged = bool(anom_result.get("anomaly", False))
+    anomaly_score = anom_result.get("score")
+    anomaly_features = anom_result.get("features")
 
     for sample in ordered:
         ts = sample["timestamp"]
@@ -463,7 +485,10 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
             "matched_rule": decision["matched_rule"],
             "source": decision["source"],
             "ml_confidence": float(decision.get("confidence", 0.0)),
+            "ml_model_version": str(decision.get("model_version") or "rule"),
             "ai_explanation": base_explanation,
+            "anomaly_score": anomaly_score,
+            "anomaly_features": anomaly_features,
             "started_at": ts,
             "last_activity_at": ts,
             "cooldown_until": ts + timedelta(minutes=cooldown_minutes),

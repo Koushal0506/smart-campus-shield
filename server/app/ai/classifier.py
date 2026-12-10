@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 from datetime import datetime, timezone
+import json
 from pathlib import Path
 import shutil
 from typing import Any
@@ -21,7 +22,7 @@ _DEFAULT_SEED_CSV = _SERVER_DIR / "data" / "seed" / "classification_seed.csv"
 _DEFAULT_MODEL_DIR = _SERVER_DIR / "ml_models"
 _DEFAULT_REPORT_PATH = _REPO_ROOT / "docs" / "MODEL_REPORT.md"
 
-_MODEL_CACHE: dict[str, Any] = {"path": None, "mtime": None, "pipeline": None}
+_MODEL_CACHE: dict[str, Any] = {"path": None, "mtime": None, "pipeline": None, "version": "unknown"}
 
 
 def build_feature_text(
@@ -129,6 +130,8 @@ def train_classifier(
 
     joblib.dump(final_pipe, versioned_path)
     shutil.copy2(versioned_path, latest_path)
+    meta_path = target_dir / "classifier_meta.json"
+    meta_path.write_text(json.dumps({"version": f"v{version_tag}", "model_file": versioned_path.name}), encoding="utf-8")
     _MODEL_CACHE["path"] = None
 
     metrics_summary = {
@@ -205,19 +208,28 @@ def _write_model_report(report_path: Path, m: dict[str, Any]) -> None:
     report_path.write_text("\n".join(lines), encoding="utf-8")
 
 
-def _load_latest_pipeline(model_dir: Path | None = None) -> Pipeline | None:
-    """Load classifier_latest.joblib with mtime caching."""
-    latest_path = (model_dir or _DEFAULT_MODEL_DIR) / "classifier_latest.joblib"
+def _load_latest_pipeline(model_dir: Path | None = None) -> tuple[Pipeline | None, str]:
+    """Load classifier_latest.joblib and its version tag with mtime caching."""
+    target = model_dir or _DEFAULT_MODEL_DIR
+    latest_path = target / "classifier_latest.joblib"
     if not latest_path.exists():
-        return None
+        return None, "unavailable"
     mtime = latest_path.stat().st_mtime
     if _MODEL_CACHE["path"] == str(latest_path) and _MODEL_CACHE["mtime"] == mtime:
-        return _MODEL_CACHE["pipeline"]
+        return _MODEL_CACHE["pipeline"], str(_MODEL_CACHE.get("version") or "latest")
     pipe = joblib.load(latest_path)
+    version = "latest"
+    meta_path = target / "classifier_meta.json"
+    if meta_path.exists():
+        try:
+            version = str(json.loads(meta_path.read_text(encoding="utf-8")).get("version") or "latest")
+        except Exception:
+            version = "latest"
     _MODEL_CACHE["path"] = str(latest_path)
     _MODEL_CACHE["mtime"] = mtime
     _MODEL_CACHE["pipeline"] = pipe
-    return pipe
+    _MODEL_CACHE["version"] = version
+    return pipe, version
 
 
 def predict_sample(
@@ -226,14 +238,15 @@ def predict_sample(
     confidence_threshold: float = 0.65,
     model_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Predict category and confidence; low-confidence predictions are flagged needs_review."""
-    pipe = _load_latest_pipeline(model_dir=model_dir)
+    """Predict category, confidence, and model_version; low-confidence predictions are flagged needs_review."""
+    pipe, version = _load_latest_pipeline(model_dir=model_dir)
     if pipe is None or not text.strip():
         return {
             "model_available": False,
             "label": "safe",
             "confidence": 0.0,
             "needs_review": False,
+            "model_version": version,
         }
 
     probs = pipe.predict_proba([text])[0]
@@ -248,6 +261,7 @@ def predict_sample(
         "label": best_label,
         "confidence": round(confidence, 4),
         "needs_review": needs_review,
+        "model_version": version,
     }
 
 

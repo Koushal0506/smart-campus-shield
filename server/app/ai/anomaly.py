@@ -15,24 +15,29 @@ def extract_session_features(
     *,
     is_restricted_fn: Callable[[dict[str, Any]], bool] | None = None,
     off_hours_fn: Callable[[datetime], bool] | None = None,
+    outside_schedule_fn: Callable[[dict[str, Any]], bool] | None = None,
 ) -> dict[str, float]:
     """Compute behavioral session features from chronologically ordered samples."""
     if not samples:
         return {
             "unique_apps_per_hour": 0.0,
             "switch_rate": 0.0,
+            "burst_rate": 0.0,
             "restricted_time_ratio": 0.0,
             "off_hours_ratio": 0.0,
+            "outside_schedule_ratio": 0.0,
         }
 
     total_seconds = sum(max(1, int(s.get("interval_seconds", 10))) for s in samples)
     hours = max(total_seconds / 3600.0, 1.0 / 60.0)
+    minutes = max(total_seconds / 60.0, 0.5)
     unique_apps = len({str(s.get("app_name", "")).lower() for s in samples if s.get("app_name")})
 
     switches = 0
     prev_app = None
     restricted_sec = 0
     off_hours_sec = 0
+    outside_sched_sec = 0
 
     for s in samples:
         app = str(s.get("app_name", "")).lower()
@@ -44,17 +49,26 @@ def extract_session_features(
         if is_restricted_fn and is_restricted_fn(s):
             restricted_sec += dur
         ts = s.get("timestamp")
+        is_off = False
         if isinstance(ts, datetime):
             if ts.tzinfo is None:
                 ts = ts.replace(tzinfo=timezone.utc)
             if off_hours_fn and off_hours_fn(ts):
                 off_hours_sec += dur
+                is_off = True
+        if outside_schedule_fn is not None:
+            if outside_schedule_fn(s):
+                outside_sched_sec += dur
+        elif is_off:
+            outside_sched_sec += dur
 
     return {
         "unique_apps_per_hour": round(unique_apps / hours, 3),
         "switch_rate": round(switches / max(len(samples) - 1, 1), 3),
+        "burst_rate": round(len(samples) / minutes, 3),
         "restricted_time_ratio": round(restricted_sec / total_seconds, 3),
         "off_hours_ratio": round(off_hours_sec / total_seconds, 3),
+        "outside_schedule_ratio": round(outside_sched_sec / total_seconds, 3),
     }
 
 
@@ -63,6 +77,7 @@ def evaluate_device_anomaly(
     *,
     is_restricted_fn: Callable[[dict[str, Any]], bool] | None = None,
     off_hours_fn: Callable[[datetime], bool] | None = None,
+    outside_schedule_fn: Callable[[dict[str, Any]], bool] | None = None,
 ) -> dict[str, Any]:
     """Run IsolationForest on window features when >= MIN_ANOMALY_SAMPLES exist."""
     if len(samples) < MIN_ANOMALY_SAMPLES:
@@ -81,15 +96,20 @@ def evaluate_device_anomaly(
         if len(chunk) < 3:
             continue
         feats = extract_session_features(
-            chunk, is_restricted_fn=is_restricted_fn, off_hours_fn=off_hours_fn
+            chunk,
+            is_restricted_fn=is_restricted_fn,
+            off_hours_fn=off_hours_fn,
+            outside_schedule_fn=outside_schedule_fn,
         )
         latest_dict = feats
         feature_rows.append(
             [
                 feats["unique_apps_per_hour"],
                 feats["switch_rate"],
+                feats["burst_rate"],
                 feats["restricted_time_ratio"],
                 feats["off_hours_ratio"],
+                feats["outside_schedule_ratio"],
             ]
         )
 
