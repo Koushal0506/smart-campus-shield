@@ -35,7 +35,7 @@
   </div>
 </div>
 
-<div class="row g-3">
+<div class="row g-3 mb-4">
   <div class="col-12 col-lg-6">
     <div class="scs-card p-3 h-100">
       <h2 class="h6 fw-bold mb-3">Incidents (Last 7 Days)</h2>
@@ -50,6 +50,20 @@
       {{ empty_state("No devices registered yet", "Devices grouped by lab will appear here after lab and device registration (Phase 5).", id="empty-devices-by-lab") }}
     </div>
   </div>
+</div>
+
+<div class="scs-card p-3">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h2 class="h6 fw-bold mb-0">Live Incident Feed</h2>
+    <span id="live-feed-status" class="small text-muted">Polling every 15s</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 d-none" id="live-feed-table">
+      <thead><tr><th>Device</th><th>Lab</th><th>Category</th><th>Risk</th><th>Status</th><th>Assignee</th><th>Time</th></tr></thead>
+      <tbody id="live-feed-body"></tbody>
+    </table>
+  </div>
+  {{ empty_state("No recent incidents", "Real-time incidents will appear here automatically.", id="live-feed-empty") }}
 </div>
 {% endblock %}
 {% block scripts_extra %}

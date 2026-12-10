@@ -196,9 +196,66 @@
     }
   }
 
+  async function refreshLiveFeed() {
+    var bodyEl = document.getElementById("live-feed-body");
+    var tableEl = document.getElementById("live-feed-table");
+    var emptyEl = document.getElementById("live-feed-empty");
+    if (!bodyEl || !tableEl) return;
+
+    try {
+      var resp = await apiFetch("/api/dashboard/live");
+      if (!resp.ok) return;
+      var payload = await resp.json();
+      if (!payload.ok || !payload.data) return;
+
+      var summary = payload.data.summary || {};
+      var statMap = {
+        "stat-total-computers": summary.total_computers,
+        "stat-online": summary.online_computers,
+        "stat-offline": summary.offline_computers,
+        "stat-active-incidents": summary.active_incidents,
+        "stat-users-count": summary.users_count
+      };
+      Object.keys(statMap).forEach(function (tid) {
+        if (statMap[tid] === undefined) return;
+        var card = document.querySelector('[data-testid="' + tid + '"] .scs-stat-value');
+        if (card) card.textContent = String(statMap[tid]);
+      });
+
+      var incidents = payload.data.incidents || [];
+      while (bodyEl.firstChild) bodyEl.removeChild(bodyEl.firstChild);
+
+      if (incidents.length === 0) {
+        tableEl.classList.add("d-none");
+        if (emptyEl) emptyEl.classList.remove("d-none");
+        return;
+      }
+
+      tableEl.classList.remove("d-none");
+      if (emptyEl) emptyEl.classList.add("d-none");
+
+      incidents.forEach(function (inc) {
+        var tr = document.createElement("tr");
+        [inc.device_id, inc.lab_code, inc.category, String(inc.risk_score), inc.status, inc.assigned_to_name, inc.created_at].forEach(function (val) {
+          var td = document.createElement("td");
+          td.className = "small";
+          td.textContent = val || "-";
+          tr.appendChild(td);
+        });
+        bodyEl.appendChild(tr);
+      });
+    } catch (_err) {
+      // Ignore transient polling errors silently; toast handled by apiFetch if HTTP >= 500.
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     initSidebarToggle();
     initDashboardCharts();
+    if (document.getElementById("live-feed-body")) {
+      refreshLiveFeed();
+      setInterval(refreshLiveFeed, 15000);
+    }
   });
 
   window.SCS = {

@@ -177,3 +177,61 @@ def get_faculty_dashboard_data(user: dict[str, Any], db: Database | None = None)
         "incidents": incidents,
         "scoped_activity": scoped_activity,
     }
+
+
+def get_lab_admin_dashboard_data(user: dict[str, Any], db: Database | None = None) -> dict[str, Any]:
+    """Assemble real lab computers, scoped incidents, and recent activity for Lab Administrators."""
+    target_db = db if db is not None else get_db()
+    now = datetime.now(timezone.utc)
+    assigned_labs = user.get("assigned_labs") or []
+
+    dev_q: dict[str, Any] = {"is_deleted": {"$ne": True}}
+    if assigned_labs:
+        dev_q["lab_code"] = {"$in": assigned_labs}
+
+    devices = list(target_db["devices"].find(dev_q, {"api_key_hash": 0}).sort("hostname", ASCENDING))
+    for d in devices:
+        d["online_status"] = compute_online_status(d, now=now)
+
+    incidents = list_incidents_filtered(user, page=1, per_page=15, db=target_db)["items"]
+
+    device_ids = [d["device_id"] for d in devices]
+    recent_activity: list[dict[str, Any]] = []
+    if device_ids:
+        recent_activity = list(
+            target_db["activity"]
+            .find({"device_id": {"$in": device_ids}}, {"_id": 0, "idempotency_key": 0})
+            .sort("timestamp", DESCENDING)
+            .limit(20)
+        )
+
+    return {
+        "devices": devices,
+        "incidents": incidents,
+        "recent_activity": recent_activity,
+        "assigned_labs": assigned_labs,
+    }
+
+
+def get_live_feed_data(user: dict[str, Any], db: Database | None = None) -> dict[str, Any]:
+    """Return live summary counts and latest scoped incidents for polling/SocketIO sync."""
+    target_db = db if db is not None else get_db()
+    summary = get_admin_summary() if user.get("role") in {"super_admin", "college_admin"} else {}
+    incidents_raw = list_incidents_filtered(user, page=1, per_page=10, db=target_db)["items"]
+    incidents_out = []
+    for inc in incidents_raw:
+        created = inc.get("created_at")
+        incidents_out.append(
+            {
+                "incident_id": str(inc["_id"]),
+                "device_id": inc.get("device_id"),
+                "lab_code": inc.get("lab_code", ""),
+                "category": inc.get("category"),
+                "severity": inc.get("severity"),
+                "risk_score": inc.get("risk_score"),
+                "status": inc.get("status"),
+                "assigned_to_name": inc.get("assigned_to_name") or inc.get("assignment_source"),
+                "created_at": created.strftime("%Y-%m-%d %H:%M:%S UTC") if isinstance(created, datetime) else "-",
+            }
+        )
+    return {"summary": summary, "incidents": incidents_out}

@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, g, jsonify, redirect, render_template, url_for
+from flask import Blueprint, g, jsonify, redirect, render_template, request, url_for
 
 from app.extensions import limiter
+from app.models.db import get_db
 from app.security.decorators import login_required_custom, permission_required, roles_required
-from app.services.dashboard_service import get_admin_charts, get_admin_summary, get_faculty_dashboard_data
+from app.services.dashboard_service import (
+    get_admin_charts,
+    get_admin_summary,
+    get_faculty_dashboard_data,
+    get_lab_admin_dashboard_data,
+    get_live_feed_data,
+)
 from app.services.email_service import is_smtp_configured
 
 dashboard_bp = Blueprint("dashboard", __name__)
@@ -55,8 +62,41 @@ def faculty_dashboard():
 @dashboard_bp.get("/lab/dashboard")
 @roles_required("lab_admin")
 def lab_dashboard():
-    """Render the lab administrator dashboard shell with honest empty states."""
-    return render_template("dashboards/lab_admin.html", assigned_labs=g.current_user.get("assigned_labs", []))
+    """Render the lab administrator dashboard with real lab computers, incidents, and activity."""
+    data = get_lab_admin_dashboard_data(g.current_user)
+    return render_template("dashboards/lab_admin.html", data=data)
+
+
+@dashboard_bp.get("/api/dashboard/live")
+@login_required_custom
+@limiter.limit("60 per minute")
+def api_dashboard_live():
+    """Polling fallback returning live summary counts and latest scoped incidents."""
+    return jsonify({"ok": True, "data": get_live_feed_data(g.current_user)}), 200
+
+
+@dashboard_bp.get("/audit-logs")
+@permission_required("audit.view")
+def audit_logs_index():
+    """Display immutable security and administrative audit logs with action filter."""
+    action_filter = request.args.get("action", "").strip()
+    try:
+        page = max(1, int(request.args.get("page", "1")))
+    except ValueError:
+        page = 1
+    per_page = 25
+    query = {"action": action_filter} if action_filter else {}
+    col = get_db()["audit_logs"]
+    total = col.count_documents(query)
+    logs = list(col.find(query).sort("created_at", -1).skip((page - 1) * per_page).limit(per_page))
+    return render_template(
+        "audit_logs.html",
+        logs=logs,
+        total=total,
+        page=page,
+        total_pages=max(1, (total + per_page - 1) // per_page),
+        action_filter=action_filter,
+    )
 
 
 @dashboard_bp.get("/api/dashboard/summary")

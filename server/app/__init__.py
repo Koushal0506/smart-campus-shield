@@ -111,7 +111,7 @@ def _register_context_processors(app: Flask) -> None:
                 nav_items.append({"label": "User Management", "url": "/admin/users", "enabled": True})
             if role_has_permission(role, "audit.view"):
                 nav_items.append({"label": "Notifications", "url": "/notifications", "enabled": True})
-                nav_items.append({"label": "Audit Logs", "url": "#", "enabled": False})
+                nav_items.append({"label": "Audit Logs", "url": "/audit-logs", "enabled": True})
             if role_has_permission(role, "devices.manage"):
                 nav_items.append({"label": "Detection Rules", "url": "/detection/rules", "enabled": True})
             if role_has_permission(role, "settings.manage"):

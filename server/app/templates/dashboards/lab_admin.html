@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/macros.html" import empty_state %}
+{% from "components/macros.html" import empty_state, status_badge %}
 {% block title %}Lab Admin Dashboard - Smart Campus Shield AI{% endblock %}
 {% block breadcrumb %}
 <nav aria-label="breadcrumb" class="mb-3">
@@ -11,24 +11,56 @@
 {% block content %}
 <h1 class="h4 fw-bold mb-3">Lab Administrator Workspace</h1>
 
-<div class="row g-3">
-  <div class="col-12 col-lg-4">
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-6">
     <div class="scs-card p-3 h-100">
-      <h2 class="h6 fw-bold mb-3">My Classes</h2>
-      {{ empty_state("No lab schedules loaded", "Approved lab timetables for your assigned labs will appear here after Phase 10.") }}
+      <h2 class="h6 fw-bold mb-2">Lab Computers ({{ data.devices|length }})</h2>
+      {% if data.devices %}
+        <div class="table-responsive"><table class="table table-sm mb-0">
+          <thead><tr><th>Device</th><th>Hostname</th><th>Lab</th><th>Status</th><th></th></tr></thead>
+          <tbody>{% for d in data.devices %}<tr>
+            <td><code>{{ d.device_id }}</code></td><td>{{ d.hostname }}</td><td>{{ d.lab_code }}</td>
+            <td>{{ status_badge(d.online_status|capitalize, d.online_status) }}</td>
+            <td><a href="{{ url_for('devices.device_detail', device_id=d.device_id) }}" class="btn btn-outline-primary btn-sm">Inspect</a></td>
+          </tr>{% endfor %}</tbody>
+        </table></div>
+      {% else %}
+        {{ empty_state("No registered lab computers", "Workstations registered to your assigned labs will appear here.") }}
+      {% endif %}
     </div>
   </div>
-  <div class="col-12 col-lg-4">
+
+  <div class="col-12 col-lg-6">
     <div class="scs-card p-3 h-100">
-      <h2 class="h6 fw-bold mb-3">Live Lab Computers</h2>
-      {{ empty_state("No registered lab computers", "Workstations registered to your assigned labs will appear here after Phase 5.") }}
+      <h2 class="h6 fw-bold mb-2">Lab &amp; Fallback Alerts ({{ data.incidents|length }})</h2>
+      {% if data.incidents %}
+        <div class="table-responsive"><table class="table table-sm mb-0">
+          <thead><tr><th>Device</th><th>Category</th><th>Risk</th><th>Status</th><th></th></tr></thead>
+          <tbody>{% for inc in data.incidents %}<tr>
+            <td><code>{{ inc.device_id }}</code></td><td>{{ inc.category }}</td>
+            <td>{{ status_badge(inc.risk_score|string, inc.severity) }}</td><td><code>{{ inc.status }}</code></td>
+            <td><a href="{{ url_for('incidents.incident_detail', incident_id=inc._id) }}" class="btn btn-outline-primary btn-sm">Inspect</a></td>
+          </tr>{% endfor %}</tbody>
+        </table></div>
+      {% else %}
+        {{ empty_state("No fallback alerts", "Alerts in your assigned labs or fallback incidents routed to you will appear here.") }}
+      {% endif %}
     </div>
   </div>
-  <div class="col-12 col-lg-4">
-    <div class="scs-card p-3 h-100">
-      <h2 class="h6 fw-bold mb-3">Alerts</h2>
-      {{ empty_state("No fallback alerts", "Unassigned or fallback lab alerts routed to you will appear here after Phases 7-11.") }}
-    </div>
-  </div>
+</div>
+
+<div class="scs-card p-3">
+  <h2 class="h6 fw-bold mb-2">Recent Lab Activity ({{ data.recent_activity|length }})</h2>
+  {% if data.recent_activity %}
+    <div class="table-responsive"><table class="table table-sm mb-0">
+      <thead><tr><th>Device</th><th>App</th><th>Domain</th><th>Time (UTC)</th></tr></thead>
+      <tbody>{% for a in data.recent_activity %}<tr>
+        <td><code>{{ a.device_id }}</code></td><td>{{ a.app_name }}</td><td>{{ a.registrable_domain or "-" }}</td>
+        <td class="small text-muted">{{ a.timestamp.strftime('%Y-%m-%d %H:%M:%S') if a.timestamp else '-' }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  {% else %}
+    {{ empty_state("No recent lab activity", "Activity samples submitted from your lab workstations will appear here.") }}
+  {% endif %}
 </div>
 {% endblock %}
