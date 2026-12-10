@@ -11,6 +11,7 @@ import time
 from typing import Any, Callable
 
 from app.ai.anomaly import evaluate_device_anomaly
+from app.ai.gemini_provider import GeminiProvider, get_gemini_provider
 from app.ai.llm_explainer import explain_incident_optional
 from app.ai.title_analyzer import analyze_title_and_domain
 
@@ -23,6 +24,8 @@ SUPPORTED_AI_TASKS: frozenset[str] = frozenset(
         "risk_analysis",
         "explain_incident",
         "summarize_report",
+        "pattern_summary",
+        "admin_recommendations",
         "admin_qa",
         "ocr_postprocess",
     }
@@ -40,6 +43,7 @@ class AIOrchestrator:
         fallback_llm: str = "none",
         cache_max_size: int = 256,
         llm_fn: Callable[..., str | None] = explain_incident_optional,
+        gemini_provider: GeminiProvider | None = None,
     ) -> None:
         self.enabled_providers: dict[str, bool] = {
             "local_ml": True,
@@ -54,6 +58,7 @@ class AIOrchestrator:
         self.primary_llm = primary_llm
         self.fallback_llm = fallback_llm
         self._llm_fn = llm_fn
+        self._gemini = gemini_provider or get_gemini_provider()
         self._cache_max_size = max(16, int(cache_max_size))
         self._cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._lock = threading.Lock()
@@ -96,6 +101,8 @@ class AIOrchestrator:
             "classify_activity",
             "explain_incident",
             "summarize_report",
+            "pattern_summary",
+            "admin_recommendations",
             "admin_qa",
             "ocr_postprocess",
         }
@@ -118,6 +125,10 @@ class AIOrchestrator:
                 res = self._handle_explain_incident(payload)
             elif task_type == "summarize_report":
                 res = self._handle_summarize_report(payload)
+            elif task_type == "pattern_summary":
+                res = self._handle_pattern_summary(payload)
+            elif task_type == "admin_recommendations":
+                res = self._handle_admin_recommendations(payload)
             elif task_type == "admin_qa":
                 res = self._handle_admin_qa(payload)
             else:
@@ -224,27 +235,75 @@ class AIOrchestrator:
             "fallback_used": llm_text is None,
         }
 
+    def _should_use_gemini(self, payload: dict[str, Any]) -> bool:
+        if not self.enabled_providers.get("gemini", True):
+            return False
+        if payload.get("use_gemini") is False:
+            return False
+        return self._gemini.is_configured()
+
     def _handle_summarize_report(self, payload: dict[str, Any]) -> dict[str, Any]:
         title = str(payload.get("title") or "Report")
         summary = payload.get("summary") or {}
         row_count = int(summary.get("row_count", 0))
         total_inc = int(summary.get("total_incidents", row_count))
-        text = (
+        fallback_text = (
             f"{title}: {total_inc} incident(s) across {row_count} row(s) "
             f"({summary.get('window_start', 'N/A')} to {summary.get('window_end', 'N/A')})."
         )
-        return {"ok": True, "provider": "local_summary", "summary_text": text}
+        if self._should_use_gemini(payload):
+            gem_text = self._gemini.summarize_security_report(payload)
+            if gem_text:
+                return {"ok": True, "provider": "gemini", "summary_text": gem_text, "fallback_used": False}
+        return {"ok": True, "provider": "local_summary", "summary_text": fallback_text, "fallback_used": True}
+
+    def _handle_pattern_summary(self, payload: dict[str, Any]) -> dict[str, Any]:
+        patterns = list(payload.get("patterns") or [])
+        if self._should_use_gemini(payload):
+            gem_text = self._gemini.summarize_activity_patterns(payload)
+            if gem_text:
+                return {"ok": True, "provider": "gemini", "summary_text": gem_text, "fallback_used": False}
+        if not patterns:
+            fallback_text = "No recurring suspicious activity patterns observed."
+        else:
+            top = patterns[0]
+            fallback_text = (
+                f"Observed {len(patterns)} activity pattern(s); top category "
+                f"{top.get('category', 'unknown')} ({top.get('count', 0)} event(s))."
+            )
+        return {"ok": True, "provider": "local_summary", "summary_text": fallback_text, "fallback_used": True}
+
+    def _handle_admin_recommendations(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if self._should_use_gemini(payload):
+            gem_text = self._gemini.recommend_admin_actions(payload)
+            if gem_text:
+                return {"ok": True, "provider": "gemini", "recommendations": gem_text, "fallback_used": False}
+        category = str(payload.get("category") or "policy")
+        fallback_text = (
+            f"Review {category} policy rules, verify active lab timetable assignments, "
+            "and confirm student consent notices are visible."
+        )
+        return {
+            "ok": True,
+            "provider": "local_recommendations",
+            "recommendations": fallback_text,
+            "fallback_used": True,
+        }
 
     def _handle_admin_qa(self, payload: dict[str, Any]) -> dict[str, Any]:
         question = str(payload.get("question") or "").strip()
         stats = payload.get("stats") or {}
         if not question:
-            return {"ok": True, "provider": "local_qa", "answer": "Please provide a question."}
+            return {"ok": True, "provider": "local_qa", "answer": "Please provide a question.", "fallback_used": True}
+        if self._should_use_gemini(payload):
+            gem_text = self._gemini.answer_admin_question(payload)
+            if gem_text:
+                return {"ok": True, "provider": "gemini", "answer": gem_text, "fallback_used": False}
         answer = (
             f"Current system snapshot: {stats.get('total_computers', 0)} computers "
             f"({stats.get('online_computers', 0)} online), {stats.get('active_incidents', 0)} active incidents."
         )
-        return {"ok": True, "provider": "local_qa", "answer": answer}
+        return {"ok": True, "provider": "local_qa", "answer": answer, "fallback_used": True}
 
     def _handle_ocr_postprocess(self, payload: dict[str, Any]) -> dict[str, Any]:
         if not self.enabled_providers.get("ocr_matcher", True):

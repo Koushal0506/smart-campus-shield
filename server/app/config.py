@@ -88,6 +88,11 @@ class BaseConfig:
     UPLOAD_FOLDER: str = os.environ.get("UPLOAD_FOLDER", str(_SERVER_DIR / "uploads"))
     MAX_CONTENT_LENGTH: int = _as_int(os.environ.get("MAX_UPLOAD_BYTES"), 10 * 1024 * 1024)
     OCR_MAX_PDF_PAGES: int = _as_int(os.environ.get("OCR_MAX_PDF_PAGES"), 5)
+
+    # Optional Google Gemini AI provider
+    GEMINI_API_KEY: str = os.environ.get("GEMINI_API_KEY", "")
+    GEMINI_MODEL: str = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    GEMINI_TIMEOUT_SECONDS: int = _as_int(os.environ.get("GEMINI_TIMEOUT_SECONDS"), 10)
     OCR_TIMEOUT_SECONDS: int = _as_int(os.environ.get("OCR_TIMEOUT_SECONDS"), 60)
     TESSERACT_CMD: str = os.environ.get("TESSERACT_CMD", "")
 

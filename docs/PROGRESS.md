@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 30 — Build the Centralized AI Orchestrator (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 31 — Integrate Google Gemini AI (`Implemented, awaiting verification`)
 - **API Contract Version:** `v3 (updated with close_tab)`
 - **Integration Status:** Single-laptop E2E & Contract v3 verified
 - **Deployment Status:** Local single-laptop integrated; one-folder PyInstaller bundle & 8 handover docs ready
-- **Next Task:** Verify Phase 30 (`pytest` in `server/`), then proceed to **Phase 31** when requested.
+- **Next Task:** Verify Phase 31 (`pytest` in `server/`, plus optional live `tools/test_gemini_live.py` with a real `GEMINI_API_KEY`), then proceed to **Phase 32** when requested.
 
 ---
 
@@ -143,3 +143,4 @@
 | 2026-12-11 | Phase 25 | Created final documentation & handover suite (`INSTALLATION_MANUAL.md`, `USER_MANUAL.md`, `TECHNICAL_DOCUMENTATION.md`, `KNOWN_LIMITATIONS.md`, `PRIVACY_AND_CONSENT.md`, `PRESENTATION_OUTLINE.md`, `DEMO_SCRIPT.md`, `VIVA_QA.md`), fixed Chrome DNR `type: block` fallback in `service_worker.js`, and ran final regression (`27 passed` agent; `79 passed, 1 skipped` server). Set Phase 25 to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 29 | Enhanced automatic `close_tab` isolation and observability: `BrowserContextState` now tracks `tab_id` from `/browser-event` and forwards it to `/tab-actions`, `agent_service.record_command_result` logs `auto_tab_close_succeeded`/`auto_tab_close_failed` in `audit_logs` and emits real-time `tab_response_update` SocketIO alerts to admins/labs, and added `test_phase29_tab_isolation.py` + `test_phase29_tab_closure.py`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 30 | Built centralized `AIOrchestrator` in `server/app/ai/orchestrator.py` routing all 7 AI tasks (`classify_activity`, `detect_anomaly`, `risk_analysis`, `explain_incident`, `summarize_report`, `admin_qa`, `ocr_postprocess`) with provider enable/disable toggles, primary→fallback→local_fallback LLM chain, SHA-256 LRU deduplication cache, safe logging without secrets, preserved `detection_service` compatibility helpers, and added `server/tests/test_phase30_orchestrator.py`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-11 | Phase 31 | Integrated optional Google Gemini AI via `google-genai==3.9.0` (`gemini-3.5-flash-lite` default) in `server/app/ai/gemini_provider.py`, wired into `AIOrchestrator` (`explain_incident`, `summarize_report`, `pattern_summary`, `admin_recommendations`, `admin_qa`) and `llm_explainer.py`, with strict PII/URL sanitization, response validation, timeout handling, local fallbacks, `server/tools/test_gemini_live.py`, and offline mocked tests in `server/tests/test_phase31_gemini.py`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |

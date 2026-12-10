@@ -19,6 +19,8 @@ def test_supported_ai_tasks_present():
         "risk_analysis",
         "explain_incident",
         "summarize_report",
+        "pattern_summary",
+        "admin_recommendations",
         "admin_qa",
         "ocr_postprocess",
     }
