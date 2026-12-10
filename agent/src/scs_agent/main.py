@@ -199,6 +199,7 @@ def main() -> int:
                 device_id=new_cfg.device_id,
                 api_key=new_cfg.api_key,
             )
+            bridge_server.update_token(new_cfg.bridge_token)
             if "tray" in tray_holder:
                 tray_holder["tray"].config = new_cfg
                 tray_holder["tray"].warning_message = ""

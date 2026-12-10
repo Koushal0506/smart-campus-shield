@@ -1,9 +1,9 @@
 # AI Classifier Evaluation Report — Smart Campus Shield AI
 
-- **Model Version:** `v20261210_172941` (`classifier_v20261210_172941.joblib`)
-- **Generated (UTC):** 2026-12-10T17:29:41Z
-- **Dataset Size:** 315 samples (315 curated seed + 0 admin-labeled)
-- **Evaluation Split:** Stratified 80/20 split (63 held-out test samples)
+- **Model Version:** `v20261210_193824` (`classifier_v20261210_193824.joblib`)
+- **Generated (UTC):** 2026-12-10T19:38:24Z
+- **Dataset Size:** 317 samples (315 curated seed + 2 admin-labeled)
+- **Evaluation Split:** Stratified 80/20 split (64 held-out test samples)
 - **Measured Test Accuracy:** `1.0000`
 - **Measured Macro F1:** `1.0000`
 
@@ -13,7 +13,7 @@
 | :--- | :---: | :---: | :---: | :---: |
 | `adult` | 1.0000 | 1.0000 | 1.0000 | 9 |
 | `entertainment` | 1.0000 | 1.0000 | 1.0000 | 9 |
-| `game` | 1.0000 | 1.0000 | 1.0000 | 9 |
+| `game` | 1.0000 | 1.0000 | 1.0000 | 10 |
 | `malicious` | 1.0000 | 1.0000 | 1.0000 | 9 |
 | `proxy_vpn` | 1.0000 | 1.0000 | 1.0000 | 9 |
 | `safe` | 1.0000 | 1.0000 | 1.0000 | 9 |
@@ -25,7 +25,7 @@
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `adult` | 9 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `entertainment` | 0 | 9 | 0 | 0 | 0 | 0 | 0 |
-| `game` | 0 | 0 | 9 | 0 | 0 | 0 | 0 |
+| `game` | 0 | 0 | 10 | 0 | 0 | 0 | 0 |
 | `malicious` | 0 | 0 | 0 | 9 | 0 | 0 | 0 |
 | `proxy_vpn` | 0 | 0 | 0 | 0 | 9 | 0 | 0 |
 | `safe` | 0 | 0 | 0 | 0 | 0 | 9 | 0 |

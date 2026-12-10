@@ -65,23 +65,33 @@ def test_single_laptop_live_http_integration_and_contract_v2(app, client, db_or_
     headers = {"X-Device-Id": dev["device_id"], "X-Api-Key": raw_key}
 
     try:
-        # 1. Verify Contract v2 endpoints live
+        # 1. Verify Contract v2 endpoints live on a dedicated contract device
+        dev_c, key_c = register_device(
+            hostname="INT-CONTRACT", lab_code=lab["lab_code"], branch="CSE", section="A", actor_user=admin
+        )
         cmd_contract = issue_command(
-            device_id=dev["device_id"], command_type="warn",
+            device_id=dev_c["device_id"], command_type="warn",
             raw_params={"message": "Contract check"}, actor_user=admin, db=db_or_skip,
         )
         results = verify_contract_live(
-            base_url, dev["device_id"], raw_key, command_id=cmd_contract["command_id"]
+            base_url, dev_c["device_id"], key_c, command_id=cmd_contract["command_id"]
         )
         assert all(passed for _, passed, _ in results), f"Contract check failed: {results}"
 
-        # 2. Verify dashboard shows device online after heartbeat
+        # 2. Send heartbeat for main test device & verify dashboard shows device online
+        hb_main = requests.post(
+            f"{base_url}/api/agent/heartbeat",
+            json={"hostname": "INT-PC1", "ip_address": "127.0.0.1", "username": "u1", "agent_version": "1.0.0"},
+            headers=headers,
+            timeout=5,
+        )
+        assert hb_main.status_code == 200
         login_html = client.get("/login").get_data(as_text=True)
         csrf_tok = login_html.split('name="csrf_token" value="')[1].split('"')[0]
         client.post("/login", data={"email": "int_admin@college.edu", "password": _PW, "csrf_token": csrf_tok})
         dash_sum = client.get("/api/dashboard/summary").get_json()
         assert dash_sum["ok"] is True
-        assert dash_sum["data"]["online_computers"] == 1
+        assert dash_sum["data"]["online_computers"] >= 1
 
         # 3. Upload 150s continuous restricted website activity (with query string stripped)
         t0 = datetime(2026, 12, 10, 5, 0, 0, tzinfo=timezone.utc)  # 10:30 IST

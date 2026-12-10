@@ -130,17 +130,43 @@ class AgentTrayApp:
         ).start()
 
     def _on_bridge_info(self, icon, item) -> None:
-        threading.Thread(
-            target=_show_info_dialog,
-            args=(
-                "Local Bridge Configuration (Testing Only)",
-                f"Bridge URL: http://127.0.0.1:{self.config.bridge_port}\n"
-                f"Bridge Token: {self.config.bridge_token}\n\n"
-                "Enter these in the Chrome Extension Options page for local testing.\n"
-                "Do NOT share or commit this token.",
-            ),
-            daemon=True,
-        ).start()
+        def _show_bridge_window() -> None:
+            from tkinter import ttk
+
+            root = tk.Tk()
+            root.title("Local Bridge Configuration (Testing Only)")
+            root.geometry("460x210")
+            root.resizable(False, False)
+            frame = ttk.Frame(root, padding=16)
+            frame.pack(fill=tk.BOTH, expand=True)
+
+            ttk.Label(
+                frame,
+                text=f"Bridge URL: http://127.0.0.1:{self.config.bridge_port}",
+                font=("Segoe UI", 10, "bold"),
+            ).pack(anchor=tk.W, pady=(0, 8))
+
+            ttk.Label(frame, text="Bridge Shared Token:").pack(anchor=tk.W)
+            tok_var = tk.StringVar(value=self.config.bridge_token)
+            entry = ttk.Entry(frame, textvariable=tok_var, width=54, state="readonly")
+            entry.pack(fill=tk.X, pady=(4, 10))
+
+            status_lbl = ttk.Label(frame, text="", foreground="#15803d")
+            status_lbl.pack(anchor=tk.W)
+
+            def _copy() -> None:
+                root.clipboard_clear()
+                root.clipboard_append(self.config.bridge_token)
+                root.update()
+                status_lbl.configure(text="Token copied to clipboard.")
+
+            btn_row = ttk.Frame(frame)
+            btn_row.pack(fill=tk.X, pady=(6, 0))
+            ttk.Button(btn_row, text="Copy Token", command=_copy).pack(side=tk.LEFT)
+            ttk.Button(btn_row, text="Close", command=root.destroy).pack(side=tk.RIGHT)
+            root.mainloop()
+
+        threading.Thread(target=_show_bridge_window, daemon=True).start()
 
     def _on_reenter_credentials(self, icon, item) -> None:
         if self._on_reenter_credentials_fn is not None:
