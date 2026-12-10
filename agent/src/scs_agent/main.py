@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import messagebox
 
 from scs_agent import CONSENT_NOTICE_VERSION, __version__
+from scs_agent.bridge.server import BrowserContextState, LocalBridgeServer
 from scs_agent.collector.collector import ActivityCollector
 from scs_agent.commands.executor import CommandExecutor
 from scs_agent.commands.state_store import CommandStateStore
@@ -96,12 +97,19 @@ def main() -> int:
 
         offline_queue = OfflineQueue(app_dir / "queue.db")
         state_store = CommandStateStore(app_dir / "command_state.json")
+        browser_context = BrowserContextState()
+        bridge_server = LocalBridgeServer(
+            port=config.bridge_port,
+            bridge_token=config.bridge_token,
+            context_state=browser_context,
+            get_blocklist_fn=state_store.get_blocked_domains,
+        )
         api_client = AgentApiClient(
             server_url=config.server_url,
             device_id=config.device_id,
             api_key=config.api_key,
         )
-        collector = ActivityCollector()
+        collector = ActivityCollector(browser_context_fn=browser_context.get_for_process)
 
         tray_holder: dict[str, AgentTrayApp] = {}
 
@@ -199,6 +207,7 @@ def main() -> int:
         )
         tray_holder["tray"] = tray
 
+        bridge_server.start()
         collector.start()
         workers.start()
         active_lock = state_store.get_active_lock()
@@ -211,6 +220,7 @@ def main() -> int:
             lock_manager.hide()
             workers.stop()
             collector.stop()
+            bridge_server.stop()
         return 0
     finally:
         guard.release()

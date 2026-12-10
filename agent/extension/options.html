@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Smart Campus Shield AI — Testing Configuration</title>
+  <style>
+    body { font-family: Segoe UI, sans-serif; max-width: 520px; margin: 24px auto; padding: 0 16px; color: #0f172a; }
+    .banner { background: #fef3c7; border: 1px solid #f59e0b; padding: 10px 12px; border-radius: 6px; margin-bottom: 16px; font-size: 13px; }
+    label { display: block; font-weight: 600; margin-top: 12px; font-size: 13px; }
+    input { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 4px; }
+    button { margin-top: 16px; padding: 8px 16px; background: #1d4ed8; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+    #status { margin-top: 12px; font-size: 13px; color: #15803d; }
+  </style>
+</head>
+<body>
+  <h1 style="font-size: 18px;">Local Bridge Configuration</h1>
+  <div class="banner">
+    <strong>TESTING CONFIGURATION ONLY:</strong> In production lab deployments, these settings are provisioned via Chrome Enterprise Managed Storage (<code>managed_schema.json</code>).
+  </div>
+
+  <label for="bridge-port">Bridge Port (127.0.0.1)</label>
+  <input id="bridge-port" type="number" min="1024" max="65535" value="47821" />
+
+  <label for="bridge-token">Bridge Shared Token</label>
+  <input id="bridge-token" type="password" placeholder="Paste token from Agent Tray -> Bridge Info" />
+
+  <button id="save-btn" type="button">Save Testing Settings</button>
+  <div id="status"></div>
+
+  <script src="options.js"></script>
+</body>
+</html>

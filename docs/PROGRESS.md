@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 19 — Command Executor and Lock Management (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 20 — Local Browser Bridge and Chrome Extension (`Implemented, awaiting verification`)
 - **API Contract Version:** `v2 (frozen)`
-- **Integration Status:** Local same-laptop testing ready (Phase 18–19)
+- **Integration Status:** Local same-laptop testing ready (Phase 18–20)
 - **Deployment Status:** Not deployed (local foundation only)
-- **Next Task:** Verify Phase 19 (`pytest` in `agent/`, live `warn`/`lock`/`unlock`/`kill_process`/`block_domain` from Web UI), then begin **Phase 20 — Localhost Bridge (`127.0.0.1`) & Chrome Manifest V3 Extension**.
+- **Next Task:** Verify Phase 20 (`pytest` in `agent/`, load unpacked extension in Chrome, test `ON`/`ERR` badge & `/browser-event`), then begin **Phase 21/22 — Transparent Tamper Detection & PyInstaller Windows Packaging**.
 
 ---
 
@@ -42,7 +42,7 @@
 | **Phase 17** | DPAPI-Protected Configuration & Device Onboarding Client | Pending |
 | **Phase 18** | Activity Collector (`psutil` + `pywin32` Window Title Trimming) | **Implemented, awaiting verification** *(completed as Phase 17)* |
 | **Phase 19** | Offline SQLite Queue, Heartbeat & Retry/Backoff Client | **Implemented, awaiting verification** *(completed as Phase 18)* |
-| **Phase 20** | Localhost Bridge (`127.0.0.1`) & Chrome Manifest V3 Extension | Pending |
+| **Phase 20** | Localhost Bridge (`127.0.0.1`) & Chrome Manifest V3 Extension | **Implemented, awaiting verification** |
 | **Phase 21** | Command Executor (6 Whitelisted Commands) & Soft-Lock Overlay | **Implemented, awaiting verification** *(completed as Phase 19)* |
 | **Phase 22** | Transparent Tamper Detection & PyInstaller Windows Packaging | Pending |
 
@@ -79,6 +79,7 @@
 - Windows Activity Collection (`agent/src/scs_agent/collector/`): foreground window/process sampler (`pywin32` + `psutil`), `GetLastInputInfo` idle & `OpenInputDesktop` lock-screen skip, sleep/clock-jump gap drop, consecutive sample merging, central privacy sanitizer + Contract v2 whitelist, 100-sample batching, `"Show last sample"` tray menu, and Phase 17 `pytest` suite
 - Server Communication & Offline Queue (`agent/src/scs_agent/network/`): Contract v2 `requests.Session` client (`5s`/`10s` timeouts, TLS verify, exponential backoff + jitter, `401` pause/re-entry, `429 Retry-After`), DPAPI-encrypted SQLite FIFO offline queue (`OfflineQueue`), separate Heartbeat/Upload/Poll worker threads, functional `Test Connection`, `tools/mock_server.py`, and Phase 18 `pytest` suite
 - Command Executor & Soft-Lock (`agent/src/scs_agent/commands/`, `warn_dialog.py`, `lock_overlay.py`): local revalidation for the 6 whitelisted commands, bounded duplicate-ID protection, protected-process denylist, multi-monitor soft-lock overlay with restart persistence/expiry & scrypt Emergency Unlock (`5`-attempt cooldown + `lock_overridden` event), local domain blocklist, and Phase 19 `pytest` suite
+- Local Browser Bridge & Chrome MV3 Extension (`agent/src/scs_agent/bridge/`, `agent/extension/`): `127.0.0.1`-only bridge with `X-Bridge-Token` constant-time auth, `Host`/`Origin` DNS-rebinding defense, URL sanitization, MV3 service worker + `declarativeNetRequest` blocklist sync + `ON`/`ERR` badge, `managed_schema.json`, `docs/EXTENSION_TESTING.md`, and Phase 20 `pytest` suite
 
 ---
 
@@ -128,3 +129,4 @@
 | 2026-12-11 | Phase 17 | Implemented Windows Activity Collection (`agent/src/scs_agent/collector/`): 10s `pywin32`/`psutil` foreground sampler, `GetLastInputInfo` idle (>5 min) & `OpenInputDesktop` lock-screen skip, sleep/clock-jump gap drop, consecutive sample merging, central privacy sanitizer (query/fragment stripping, <=200 char titles, strict 6-field Contract v2 whitelist), 100-sample batching, `"Show last sample"` tray menu, and Phase 17 `pytest` suite (including forbidden-API source scan). Set status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 18 | Implemented Server Communication & Offline Queue (`agent/src/scs_agent/network/`): Contract v2 `AgentApiClient` (`requests.Session`, 5s/10s timeouts, TLS verified, exponential backoff + jitter, `401` pause & tray re-entry, `429 Retry-After`), DPAPI-encrypted SQLite `OfflineQueue` (FIFO, max-size drop count, corruption recovery), Heartbeat/Upload/Command-Poll worker threads, functional `Test Connection` button, `tools/mock_server.py`, and Phase 18 `pytest` suite. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 19 | Implemented Command Executor & Soft-Lock (`agent/src/scs_agent/commands/`, `warn_dialog.py`, `lock_overlay.py`): 6-command whitelist + local revalidation (`unsupported command` for unknown), bounded duplicate `command_id` protection, protected-process denylist + user-session `psutil` termination, persistent full-screen soft-lock overlay with auto-expiry & rate-limited scrypt Emergency Unlock (`lock_overridden`), bounded local domain blocklist, and Phase 19 `pytest` suite. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-11 | Phase 20 | Implemented Local Browser Bridge (`agent/src/scs_agent/bridge/`) bound strictly to `127.0.0.1` with constant-time `X-Bridge-Token`, `Host`/`Origin` DNS-rebinding defense, and URL sanitization; Chrome MV3 extension (`agent/extension/`) with `tabs`/`storage`/`declarativeNetRequest`/`alarms`, `managed_schema.json`, testing options, `ON`/`ERR` badge, `docs/EXTENSION_TESTING.md`, and Phase 20 `pytest` suite. Set status to `Implemented, awaiting verification`. | Senior Software Architect |

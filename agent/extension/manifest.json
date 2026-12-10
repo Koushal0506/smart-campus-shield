@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Smart Campus Shield AI — Lab Browser Monitor",
+  "version": "0.1.0",
+  "description": "Authorized college lab browser monitor communicating only with the local Smart Campus Shield agent on 127.0.0.1.",
+  "permissions": [
+    "tabs",
+    "storage",
+    "declarativeNetRequest",
+    "alarms"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "service_worker.js"
+  },
+  "action": {
+    "default_title": "Smart Campus Shield AI",
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "storage": {
+    "managed_schema": "managed_schema.json"
+  }
+}

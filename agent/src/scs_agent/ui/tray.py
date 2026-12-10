@@ -103,6 +103,7 @@ class AgentTrayApp:
         return pystray.Menu(
             pystray.MenuItem(lambda item: f"Status: {self.state.value}", self._on_status),
             pystray.MenuItem("Show last sample", self._on_show_last_sample),
+            pystray.MenuItem("Bridge Info (Testing)", self._on_bridge_info),
             pystray.MenuItem("Re-enter Credentials", self._on_reenter_credentials),
             pystray.MenuItem("View Notice", self._on_view_notice),
             pystray.MenuItem("About / Version", self._on_about),
@@ -125,6 +126,19 @@ class AgentTrayApp:
         threading.Thread(
             target=_show_info_dialog,
             args=(title, message),
+            daemon=True,
+        ).start()
+
+    def _on_bridge_info(self, icon, item) -> None:
+        threading.Thread(
+            target=_show_info_dialog,
+            args=(
+                "Local Bridge Configuration (Testing Only)",
+                f"Bridge URL: http://127.0.0.1:{self.config.bridge_port}\n"
+                f"Bridge Token: {self.config.bridge_token}\n\n"
+                "Enter these in the Chrome Extension Options page for local testing.\n"
+                "Do NOT share or commit this token.",
+            ),
             daemon=True,
         ).start()
 
