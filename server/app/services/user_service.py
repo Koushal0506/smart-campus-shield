@@ -126,6 +126,9 @@ def create_user(
     try:
         created = insert_user(doc)
     except DuplicateKeyError as exc:
+        err_text = str(exc)
+        if "uniq_users_username" in err_text or "username" in err_text:
+            raise ValidationError("A user with this username already exists.") from exc
         raise ValidationError("A user with this email already exists.") from exc
 
     log_event(

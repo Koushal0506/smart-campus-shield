@@ -35,6 +35,13 @@ def ensure_indexes(
             name="uniq_users_email",
         )
     )
+    existing_user_indexes = target_db["users"].index_information()
+    if (
+        "uniq_users_username" in existing_user_indexes
+        and not existing_user_indexes["uniq_users_username"].get("sparse", False)
+    ):
+        # Upgrade Phase 2 non-sparse username index so multiple users without usernames are allowed.
+        target_db["users"].drop_index("uniq_users_username")
     created.append(
         target_db["users"].create_index(
             [("username", ASCENDING)],
