@@ -112,3 +112,27 @@ def emit_incident_notification(incident: dict[str, Any]) -> None:
             socketio.emit("new_incident", payload, to=f"user:{assigned_to}")
     except Exception as exc:
         _LOGGER.debug("SocketIO emit skipped/failed: %s", exc.__class__.__name__)
+
+
+def emit_tab_response_update(
+    *,
+    command_id: str,
+    device_id: str,
+    status: str,
+    detail: str,
+    lab_code: str = "",
+) -> None:
+    """Notify administrators in real time when an automatic close_tab completes or fails."""
+    payload = {
+        "command_id": command_id,
+        "device_id": device_id,
+        "status": status,
+        "detail": detail,
+        "lab_code": lab_code,
+    }
+    try:
+        socketio.emit("tab_response_update", payload, to="admins")
+        if lab_code:
+            socketio.emit("tab_response_update", payload, to=f"lab:{lab_code}")
+    except Exception as exc:
+        _LOGGER.debug("SocketIO tab_response_update skipped/failed: %s", exc.__class__.__name__)

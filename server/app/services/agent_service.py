@@ -254,6 +254,9 @@ def record_command_result(device_id: str, command_id: str, payload: Any) -> bool
         },
     )
     if cmd.get("type") == "close_tab":
+        from app.routes.realtime import emit_tab_response_update
+        from app.services.audit_service import log_event
+
         resp_state = "closed" if status == "done" else "failed"
         get_db()["incidents"].update_many(
             {"auto_command_id": command_id},
@@ -264,5 +267,20 @@ def record_command_result(device_id: str, command_id: str, payload: Any) -> bool
                     "updated_at": datetime.now(timezone.utc),
                 }
             },
+        )
+        log_event(
+            actor_id=None,
+            action="auto_tab_close_succeeded" if status == "done" else "auto_tab_close_failed",
+            target=device_id,
+            ip="agent",
+            outcome="success" if status == "done" else "failed",
+            details={"command_id": command_id, "detail": detail},
+        )
+        emit_tab_response_update(
+            command_id=command_id,
+            device_id=device_id,
+            status=resp_state,
+            detail=detail,
+            lab_code=str(cmd.get("lab_code") or ""),
         )
     return True

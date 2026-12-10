@@ -52,6 +52,7 @@ class BrowserContextState:
         self._lock = threading.Lock()
         self._domain: Optional[str] = None
         self._url: Optional[str] = None
+        self._tab_id: Optional[int] = None
         self._updated_mono: float = 0.0
         self._last_contact_mono: float = 0.0
         self._stale_seconds = stale_seconds
@@ -64,18 +65,31 @@ class BrowserContextState:
         with self._lock:
             return self._last_contact_mono
 
-    def update(self, domain: Optional[str], url: Optional[str]) -> None:
+    def update(self, domain: Optional[str], url: Optional[str], tab_id: Optional[int] = None) -> None:
         with self._lock:
             now = time.monotonic()
             self._domain = domain
             self._url = url
+            self._tab_id = tab_id
             self._updated_mono = now
             self._last_contact_mono = now
+
+    def get_tab_id_for_domain(self, domain: str) -> Optional[int]:
+        target = str(domain or "").strip().lower()
+        with self._lock:
+            if not self._domain or not self._tab_id or not self._updated_mono:
+                return None
+            if (time.monotonic() - self._updated_mono) > self._stale_seconds:
+                return None
+            if self._domain == target or self._domain.endswith(f".{target}"):
+                return self._tab_id
+            return None
 
     def clear(self) -> None:
         with self._lock:
             self._domain = None
             self._url = None
+            self._tab_id = None
             self._updated_mono = 0.0
 
     def get_for_process(self, proc_name: str) -> tuple[Optional[str], Optional[str]]:
@@ -122,10 +136,13 @@ class LocalBridgeServer:
         if self._httpd is None:
             return "failed", "Local browser bridge is not running."
         ev = threading.Event()
+        resolved_tab_id = params.get("tab_id")
+        if resolved_tab_id is None:
+            resolved_tab_id = self.context_state.get_tab_id_for_domain(params["domain"])
         action = {
             "command_id": command_id,
             "domain": params["domain"],
-            "tab_id": params.get("tab_id"),
+            "tab_id": resolved_tab_id,
             "warn_before_close": bool(params.get("warn_before_close", True)),
             "reason": str(params.get("reason") or "Restricted policy"),
         }
@@ -270,11 +287,17 @@ class LocalBridgeServer:
 
                 raw_url = data.get("url")
                 raw_dom = data.get("domain")
+                raw_tab_id = data.get("tab_id")
                 if raw_url is not None and not isinstance(raw_url, str):
                     self._send_json(400, {"ok": False, "error": "url must be a string or null."})
                     return
                 if raw_dom is not None and not isinstance(raw_dom, str):
                     self._send_json(400, {"ok": False, "error": "domain must be a string or null."})
+                    return
+                if raw_tab_id is not None and (
+                    isinstance(raw_tab_id, bool) or not isinstance(raw_tab_id, int) or raw_tab_id < 1
+                ):
+                    self._send_json(400, {"ok": False, "error": "tab_id must be a positive integer or null."})
                     return
 
                 if event_type == "tab_removed":
@@ -283,7 +306,7 @@ class LocalBridgeServer:
                     return
 
                 dom, clean_url = sanitize_bridge_url(raw_url, raw_dom)
-                bridge.context_state.update(dom, clean_url)
+                bridge.context_state.update(dom, clean_url, tab_id=raw_tab_id)
                 self._send_json(200, {"ok": True, "domain": dom, "url": clean_url})
 
             def log_message(self, fmt: str, *args) -> None:

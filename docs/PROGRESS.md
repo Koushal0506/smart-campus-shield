@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 28 — Upgrade AI-Powered Suspicious Activity Detection (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 29 — Automatic Chrome Tab Closure System (`Implemented, awaiting verification`)
 - **API Contract Version:** `v3 (updated with close_tab)`
 - **Integration Status:** Single-laptop E2E & Contract v3 verified
 - **Deployment Status:** Local single-laptop integrated; one-folder PyInstaller bundle & 8 handover docs ready
-- **Next Task:** Verify Phase 28 (`pytest`), then proceed to **Phase 29** when requested.
+- **Next Task:** Verify Phase 29 (`pytest` in `agent/` & `server/`), then proceed to **Phase 30** when requested.
 
 ---
 
@@ -141,4 +141,4 @@
 | 2026-12-11 | Phase 23 | Created `tools/contract_check.py` (Contract v2 live & self-test verifier), `server/tests/test_phase23_integration.py` (live HTTP Flask + MongoDB + 2-min rule + faculty + commands + key-regen integration), and `docs/INTEGRATION_REPORT.md`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 24 | Implemented `server/tests/test_phase24_e2e_boundaries.py` (15-step workflow, 119s vs 120s two-minute boundary, 3-device simulation), ran full agent `pytest` (27 passed), server `pytest`, `pip-audit` (0 vulns), and JS syntax checks (`5/5 OK`); created `docs/TEST_PLAN.md` & `docs/TEST_RESULTS.md`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 25 | Created final documentation & handover suite (`INSTALLATION_MANUAL.md`, `USER_MANUAL.md`, `TECHNICAL_DOCUMENTATION.md`, `KNOWN_LIMITATIONS.md`, `PRIVACY_AND_CONSENT.md`, `PRESENTATION_OUTLINE.md`, `DEMO_SCRIPT.md`, `VIVA_QA.md`), fixed Chrome DNR `type: block` fallback in `service_worker.js`, and ran final regression (`27 passed` agent; `79 passed, 1 skipped` server). Set Phase 25 to `Implemented, awaiting verification`. | Senior Software Architect |
-| 2026-12-11 | Phase 28 | Upgraded `classifier.py` & `title_analyzer.py` to track and return `model_version`, expanded `anomaly.py` IsolationForest features (`burst_rate`, `outside_schedule_ratio` via timetable lookup) while preserving `MIN_ANOMALY_SAMPLES=20`, persisted `ml_model_version`/`anomaly_score`/`anomaly_features` on incidents, and added `test_phase28_ai_upgrade.py`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-11 | Phase 29 | Enhanced automatic `close_tab` isolation and observability: `BrowserContextState` now tracks `tab_id` from `/browser-event` and forwards it to `/tab-actions`, `agent_service.record_command_result` logs `auto_tab_close_succeeded`/`auto_tab_close_failed` in `audit_logs` and emits real-time `tab_response_update` SocketIO alerts to admins/labs, and added `test_phase29_tab_isolation.py` + `test_phase29_tab_closure.py`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
