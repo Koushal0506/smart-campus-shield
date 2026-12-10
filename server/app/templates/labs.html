@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state %}
+{% block title %}Labs Management - Smart Campus Shield AI{% endblock %}
+{% block breadcrumb %}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('devices.devices_list') }}">Devices</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Labs</li>
+  </ol>
+</nav>
+{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 fw-bold mb-0">Labs Management</h1>
+  <a href="{{ url_for('devices.devices_list') }}" class="btn btn-outline-secondary btn-sm">Back to Devices</a>
+</div>
+
+{% if error %}
+  <div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>
+{% endif %}
+{% if message %}
+  <div class="alert alert-success py-2 small" role="alert">{{ message }}</div>
+{% endif %}
+
+<div class="scs-card p-3 mb-4">
+  <h2 class="h6 fw-bold mb-3">Add Lab</h2>
+  <form method="post" action="{{ url_for('devices.labs_create') }}" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="col-12 col-md-3">
+      <label for="lab-name" class="form-label small">Lab Name</label>
+      <input id="lab-name" name="name" type="text" class="form-control form-control-sm" required />
+    </div>
+    <div class="col-12 col-md-2">
+      <label for="lab-building" class="form-label small">Building</label>
+      <input id="lab-building" name="building" type="text" class="form-control form-control-sm" required />
+    </div>
+    <div class="col-12 col-md-2">
+      <label for="lab-room" class="form-label small">Room</label>
+      <input id="lab-room" name="room" type="text" class="form-control form-control-sm" required />
+    </div>
+    <div class="col-12 col-md-3">
+      <label for="lab-notes" class="form-label small">Notes</label>
+      <input id="lab-notes" name="notes" type="text" class="form-control form-control-sm" />
+    </div>
+    <div class="col-12 col-md-2">
+      <button type="submit" class="btn btn-primary btn-sm w-100">Create Lab</button>
+    </div>
+  </form>
+</div>
+
+<div class="scs-card p-3">
+  <h2 class="h6 fw-bold mb-3">Registered Labs</h2>
+  {% if labs %}
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th scope="col">Code</th>
+          <th scope="col">Name</th>
+          <th scope="col">Building</th>
+          <th scope="col">Room</th>
+          <th scope="col">Notes</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for lab in labs %}
+        <tr>
+          <td><code>{{ lab.lab_code }}</code></td>
+          <td>{{ lab.name }}</td>
+          <td>{{ lab.building }}</td>
+          <td>{{ lab.room }}</td>
+          <td class="small text-muted">{{ lab.notes }}</td>
+          <td>
+            <div class="d-flex flex-wrap gap-2">
+              <form method="post" action="{{ url_for('devices.labs_update', lab_id=lab._id) }}" class="d-flex flex-wrap gap-1 align-items-center">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <label for="edit-name-{{ lab._id }}" class="visually-hidden">Name</label>
+                <input id="edit-name-{{ lab._id }}" name="name" type="text" value="{{ lab.name }}" class="form-control form-control-sm w-auto" required />
+                <label for="edit-bldg-{{ lab._id }}" class="visually-hidden">Building</label>
+                <input id="edit-bldg-{{ lab._id }}" name="building" type="text" value="{{ lab.building }}" class="form-control form-control-sm w-auto" required />
+                <label for="edit-room-{{ lab._id }}" class="visually-hidden">Room</label>
+                <input id="edit-room-{{ lab._id }}" name="room" type="text" value="{{ lab.room }}" class="form-control form-control-sm w-auto" required />
+                <input name="notes" type="hidden" value="{{ lab.notes }}" />
+                <button type="submit" class="btn btn-outline-primary btn-sm">Save</button>
+              </form>
+              <form id="del-lab-{{ lab._id }}" method="post" action="{{ url_for('devices.labs_delete', lab_id=lab._id) }}" class="m-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="button" class="btn btn-outline-danger btn-sm"
+                        onclick="SCS.confirmAction({title:'Delete Lab', message:'Soft-delete lab {{ lab.name }}?', onConfirm: function(){ document.getElementById('del-lab-{{ lab._id }}').submit(); }})">
+                  Delete
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state("No labs created yet", "Add your first computer lab above before registering devices.") }}
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Device API Key - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<div class="row justify-content-center py-3">
+  <div class="col-12 col-md-8 col-lg-6">
+    <div class="scs-card p-4 border-warning">
+      <h1 class="h4 fw-bold mb-2">
+        {% if regenerated %}API Key Regenerated{% else %}Device Registered{% endif %}
+      </h1>
+      <div class="alert alert-warning small" role="alert">
+        <strong>Save these credentials now.</strong> The raw API key is shown <strong>only once</strong> and cannot be retrieved again.
+      </div>
+
+      <dl class="row small mb-3">
+        <dt class="col-4 text-muted">Device ID (<code>X-Device-Id</code>)</dt>
+        <dd class="col-8"><code id="scs-once-device-id">{{ device.device_id }}</code></dd>
+        <dt class="col-4 text-muted">Lab / Hostname</dt>
+        <dd class="col-8">{{ device.lab_code }} &middot; {{ device.hostname }}</dd>
+      </dl>
+
+      <div class="mb-3">
+        <label for="scs-once-api-key" class="form-label small fw-semibold">API Key (<code>X-Api-Key</code>)</label>
+        <div class="input-group input-group-sm">
+          <input id="scs-once-api-key" type="text" class="form-control font-monospace" value="{{ raw_api_key }}" readonly />
+          <button id="scs-copy-key-btn" type="button" class="btn btn-outline-primary">Copy Key</button>
+        </div>
+      </div>
+
+      <div class="d-flex gap-2">
+        <a href="{{ url_for('devices.device_detail', device_id=device.device_id) }}" class="btn btn-primary btn-sm">Go to Device Details</a>
+        <a href="{{ url_for('devices.devices_list') }}" class="btn btn-outline-secondary btn-sm">All Devices</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts_extra %}
+<script>
+document.getElementById("scs-copy-key-btn").addEventListener("click", function () {
+  var input = document.getElementById("scs-once-api-key");
+  input.select();
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(input.value);
+  } else {
+    document.execCommand("copy");
+  }
+  if (window.SCS) SCS.showToast("API key copied to clipboard.", "success");
+});
+</script>
+{% endblock %}

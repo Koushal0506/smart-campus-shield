@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state, status_badge %}
+{% block title %}Devices - Smart Campus Shield AI{% endblock %}
+{% block breadcrumb %}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Devices</li>
+  </ol>
+</nav>
+{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h4 fw-bold mb-0">Devices ({{ total }})</h1>
+  {% if can_manage %}
+    <a href="{{ url_for('devices.labs_list') }}" class="btn btn-outline-primary btn-sm">Manage Labs</a>
+  {% endif %}
+</div>
+
+{% if error %}
+  <div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>
+{% endif %}
+{% if message %}
+  <div class="alert alert-success py-2 small" role="alert">{{ message }}</div>
+{% endif %}
+
+{% if can_manage %}
+<div class="scs-card p-3 mb-4">
+  <h2 class="h6 fw-bold mb-3">Register New Device</h2>
+  {% if labs %}
+  <form method="post" action="{{ url_for('devices.devices_register') }}" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="col-12 col-md-3">
+      <label for="reg-hostname" class="form-label small">Hostname</label>
+      <input id="reg-hostname" name="hostname" type="text" class="form-control form-control-sm" placeholder="LAB3-PC01" required />
+    </div>
+    <div class="col-12 col-md-2">
+      <label for="reg-lab" class="form-label small">Lab</label>
+      <select id="reg-lab" name="lab_code" class="form-select form-select-sm" required>
+        {% for lab in labs %}
+          <option value="{{ lab.lab_code }}">{{ lab.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label for="reg-branch" class="form-label small">Branch</label>
+      <select id="reg-branch" name="branch" class="form-select form-select-sm" required>
+        {% for b in branches %}
+          <option value="{{ b }}">{{ b }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-1">
+      <label for="reg-section" class="form-label small">Section</label>
+      <select id="reg-section" name="section" class="form-select form-select-sm" required>
+        {% for s in sections %}
+          <option value="{{ s }}">{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-2">
+      <label for="reg-notes" class="form-label small">Notes</label>
+      <input id="reg-notes" name="notes" type="text" class="form-control form-control-sm" />
+    </div>
+    <div class="col-12 col-md-2">
+      <button type="submit" class="btn btn-primary btn-sm w-100">Register Device</button>
+    </div>
+  </form>
+  {% else %}
+    <div class="small text-muted">
+      Create at least one lab in <a href="{{ url_for('devices.labs_list') }}">Labs Management</a> before registering devices.
+    </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="scs-card p-3">
+  <form method="get" action="{{ url_for('devices.devices_list') }}" class="row g-2 align-items-end mb-3">
+    <div class="col-12 col-md-3">
+      <label for="filter-q" class="form-label small">Search</label>
+      <input id="filter-q" name="q" type="search" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Hostname or SCS-..." />
+    </div>
+    <div class="col-6 col-md-2">
+      <label for="filter-lab" class="form-label small">Lab</label>
+      <select id="filter-lab" name="lab" class="form-select form-select-sm">
+        <option value="">All</option>
+        {% for lab in labs %}
+          <option value="{{ lab.lab_code }}" {% if filters.lab == lab.lab_code %}selected{% endif %}>{{ lab.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label for="filter-branch" class="form-label small">Branch</label>
+      <select id="filter-branch" name="branch" class="form-select form-select-sm">
+        <option value="">All</option>
+        {% for b in branches %}
+          <option value="{{ b }}" {% if filters.branch == b %}selected{% endif %}>{{ b }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-1">
+      <label for="filter-section" class="form-label small">Section</label>
+      <select id="filter-section" name="section" class="form-select form-select-sm">
+        <option value="">All</option>
+        {% for s in sections %}
+          <option value="{{ s }}" {% if filters.section == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-1">
+      <label for="filter-status" class="form-label small">Status</label>
+      <select id="filter-status" name="status" class="form-select form-select-sm">
+        <option value="">All</option>
+        <option value="online" {% if filters.status == 'online' %}selected{% endif %}>Online</option>
+        <option value="offline" {% if filters.status == 'offline' %}selected{% endif %}>Offline</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-1">
+      <label for="filter-active" class="form-label small">State</label>
+      <select id="filter-active" name="active" class="form-select form-select-sm">
+        <option value="">All</option>
+        <option value="active" {% if filters.active == 'active' %}selected{% endif %}>Active</option>
+        <option value="inactive" {% if filters.active == 'inactive' %}selected{% endif %}>Inactive</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-2 d-flex gap-1">
+      <button type="submit" class="btn btn-primary btn-sm w-100">Filter</button>
+      <a href="{{ url_for('devices.devices_list') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+    </div>
+  </form>
+
+  {% if devices %}
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th scope="col">Device ID</th>
+          <th scope="col">Hostname</th>
+          <th scope="col">Lab</th>
+          <th scope="col">Branch / Sec</th>
+          <th scope="col">Connection</th>
+          <th scope="col">Account</th>
+          <th scope="col">Last Seen (UTC)</th>
+          <th scope="col">Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in devices %}
+        <tr>
+          <td><code>{{ d.device_id }}</code></td>
+          <td>{{ d.hostname }}</td>
+          <td>{{ d.lab_code }}</td>
+          <td>{{ d.branch }} / {{ d.section }}</td>
+          <td>{{ status_badge(d.online_status|capitalize, d.online_status) }}</td>
+          <td>
+            {% if d.status == 'active' %}
+              {{ status_badge("Active", "online") }}
+            {% else %}
+              {{ status_badge("Inactive", "offline") }}
+            {% endif %}
+          </td>
+          <td class="small text-muted">{{ d.last_seen_at.strftime('%Y-%m-%d %H:%M:%S') if d.last_seen_at else 'Never' }}</td>
+          <td><a href="{{ url_for('devices.device_detail', device_id=d.device_id) }}" class="btn btn-outline-primary btn-sm">View</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if total_pages > 1 %}
+  <nav aria-label="Devices pagination" class="mt-3">
+    <ul class="pagination pagination-sm mb-0">
+      <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('devices.devices_list', page=page-1, q=filters.q, lab=filters.lab, branch=filters.branch, section=filters.section, status=filters.status, active=filters.active) }}">Previous</a>
+      </li>
+      <li class="page-item disabled"><span class="page-link">{{ page }} / {{ total_pages }}</span></li>
+      <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('devices.devices_list', page=page+1, q=filters.q, lab=filters.lab, branch=filters.branch, section=filters.section, status=filters.status, active=filters.active) }}">Next</a>
+      </li>
+    </ul>
+  </nav>
+  {% endif %}
+  {% else %}
+    {{ empty_state("No matching devices", "Register a device above or adjust your search filters.") }}
+  {% endif %}
+</div>
+{% endblock %}

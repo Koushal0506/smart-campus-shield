@@ -60,12 +60,19 @@ def ensure_indexes(
         )
     )
 
-    # Labs: unique lab code for timetable and device assignment.
+    # Labs: unique lab code and unique lab name.
     created.append(
         target_db["labs"].create_index(
             [("lab_code", ASCENDING)],
             unique=True,
             name="uniq_labs_lab_code",
+        )
+    )
+    created.append(
+        target_db["labs"].create_index(
+            [("name", ASCENDING)],
+            unique=True,
+            name="uniq_labs_name",
         )
     )
 

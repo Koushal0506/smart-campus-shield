@@ -12,11 +12,15 @@ def get_admin_summary() -> dict[str, int]:
     """Return real device, incident, and user counts from MongoDB."""
     db = get_db()
     now = datetime.now(timezone.utc)
-    online_cutoff = now - timedelta(seconds=60)
+    online_cutoff = now - timedelta(seconds=30)
 
-    total_computers = db["devices"].count_documents({})
+    total_computers = db["devices"].count_documents({"is_deleted": {"$ne": True}})
     online_computers = db["devices"].count_documents(
-        {"status": "active", "last_seen_at": {"$gte": online_cutoff}}
+        {
+            "is_deleted": {"$ne": True},
+            "status": "active",
+            "last_seen_at": {"$gte": online_cutoff},
+        }
     )
     offline_computers = max(total_computers - online_computers, 0)
     active_incidents = db["incidents"].count_documents(
@@ -57,6 +61,7 @@ def get_admin_charts() -> dict[str, dict[str, list[Any]]]:
             day_counts_map[day_key] = int(row["count"])
 
     lab_pipeline = [
+        {"$match": {"is_deleted": {"$ne": True}}},
         {"$group": {"_id": "$lab_code", "count": {"$sum": 1}}},
         {"$sort": {"_id": 1}},
     ]

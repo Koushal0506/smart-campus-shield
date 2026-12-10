@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import status_badge %}
+{% block title %}Device {{ device.device_id }} - Smart Campus Shield AI{% endblock %}
+{% block breadcrumb %}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('devices.devices_list') }}">Devices</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ device.device_id }}</li>
+  </ol>
+</nav>
+{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 fw-bold mb-0">Device <code>{{ device.device_id }}</code></h1>
+  <a href="{{ url_for('devices.devices_list') }}" class="btn btn-outline-secondary btn-sm">Back to Devices</a>
+</div>
+
+{% if error %}
+  <div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>
+{% endif %}
+{% if message %}
+  <div class="alert alert-success py-2 small" role="alert">{{ message }}</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-6">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-3">Live Telemetry &amp; Status</h2>
+      <dl class="row small mb-0">
+        <dt class="col-5 text-muted">Connection Status</dt>
+        <dd class="col-7">{{ status_badge(device.online_status|capitalize, device.online_status) }}</dd>
+        <dt class="col-5 text-muted">Account State</dt>
+        <dd class="col-7">{{ device.status }}</dd>
+        <dt class="col-5 text-muted">Registered Hostname</dt>
+        <dd class="col-7">{{ device.hostname }}</dd>
+        <dt class="col-5 text-muted">Reported Hostname</dt>
+        <dd class="col-7">{{ device.hostname_reported or "Not reported yet" }}</dd>
+        <dt class="col-5 text-muted">IP Address</dt>
+        <dd class="col-7">{{ device.ip_address or "Not reported yet" }}</dd>
+        <dt class="col-5 text-muted">Agent Version</dt>
+        <dd class="col-7">{{ device.agent_version or "Not reported yet" }}</dd>
+        <dt class="col-5 text-muted">Last Seen (UTC)</dt>
+        <dd class="col-7">{{ device.last_seen_at.strftime('%Y-%m-%d %H:%M:%S') if device.last_seen_at else "Never" }}</dd>
+        <dt class="col-5 text-muted">Health Metrics</dt>
+        <dd class="col-7 text-muted">CPU / RAM / Disk placeholders (collected in later agent phases)</dd>
+      </dl>
+    </div>
+  </div>
+
+  {% if can_manage %}
+  <div class="col-12 col-lg-6">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-3">Edit Metadata</h2>
+      <form method="post" action="{{ url_for('devices.device_edit', device_id=device.device_id) }}" class="row g-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="col-12">
+          <label for="edit-lab" class="form-label small">Lab</label>
+          <select id="edit-lab" name="lab_code" class="form-select form-select-sm" required>
+            {% for lab in labs %}
+              <option value="{{ lab.lab_code }}" {% if device.lab_code == lab.lab_code %}selected{% endif %}>{{ lab.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6">
+          <label for="edit-branch" class="form-label small">Branch</label>
+          <select id="edit-branch" name="branch" class="form-select form-select-sm" required>
+            {% for b in branches %}
+              <option value="{{ b }}" {% if device.branch == b %}selected{% endif %}>{{ b }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6">
+          <label for="edit-section" class="form-label small">Section</label>
+          <select id="edit-section" name="section" class="form-select form-select-sm" required>
+            {% for s in sections %}
+              <option value="{{ s }}" {% if device.section == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12">
+          <label for="edit-notes" class="form-label small">Notes</label>
+          <input id="edit-notes" name="notes" type="text" value="{{ device.notes }}" class="form-control form-control-sm" />
+        </div>
+        <div class="col-12 mt-2">
+          <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+        </div>
+      </form>
+
+      <hr />
+      <h3 class="h6 fw-bold mb-2">Security &amp; Lifecycle</h3>
+      <div class="d-flex flex-wrap gap-2">
+        <form id="regen-form" method="post" action="{{ url_for('devices.device_regenerate_key', device_id=device.device_id) }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="button" class="btn btn-outline-warning btn-sm"
+                  onclick="SCS.confirmAction({title:'Regenerate API Key', message:'This will immediately invalidate the existing API key for {{ device.device_id }}. Continue?', onConfirm: function(){ document.getElementById('regen-form').submit(); }})">
+            Regenerate API Key
+          </button>
+        </form>
+
+        <form method="post" action="{{ url_for('devices.device_toggle_active', device_id=device.device_id) }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          {% if device.status == 'active' %}
+            <input type="hidden" name="action" value="deactivate" />
+            <button type="submit" class="btn btn-outline-secondary btn-sm">Deactivate</button>
+          {% else %}
+            <input type="hidden" name="action" value="activate" />
+            <button type="submit" class="btn btn-outline-success btn-sm">Reactivate</button>
+          {% endif %}
+        </form>
+
+        <form id="delete-form" method="post" action="{{ url_for('devices.device_delete', device_id=device.device_id) }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="button" class="btn btn-outline-danger btn-sm"
+                  onclick="SCS.confirmAction({title:'Delete Device', message:'Soft-delete device {{ device.device_id }}? Historical logs will be preserved.', onConfirm: function(){ document.getElementById('delete-form').submit(); }})">
+            Delete Device
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

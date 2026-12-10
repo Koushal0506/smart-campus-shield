@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 6 — Secure Agent API (Contract v2) and Simulator (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 5 & Phase 6 — Device Registration/Management & Secure Agent API (`Implemented, awaiting verification`)
 - **API Contract Version:** `v2 (frozen)`
 - **Integration Status:** Not started (scheduled for Phase 23)
 - **Deployment Status:** Not deployed (local foundation only)
-- **Next Task:** Verify Phase 6 (`pytest`, simulator smoke test), then proceed to **Phase 5** (Lab & Device Registration UI) or **Phase 7** (Rule-Based Detection & Risk Scoring).
+- **Next Task:** Verify Phases 5 & 6 (`flask ensure-indexes`, `/labs`, `/devices`, one-time API key, `agent_simulator.py`, `pytest`), then begin **Phase 7: Rule-Based Detection Engine & Risk Scoring**.
 
 ---
 
@@ -23,7 +23,7 @@
 | **Phase 2** | Server Configuration, Database Connection & Core Models | **Implemented, awaiting verification** |
 | **Phase 3** | Authentication, Argon2id Hashing, Sessions & RBAC | **Implemented, awaiting verification** |
 | **Phase 4** | Professional Frontend and Dashboard Shell | **Implemented, awaiting verification** |
-| **Phase 5** | Frozen Agent API Endpoints (Heartbeat, Activity, Event, Commands) | Pending |
+| **Phase 5** | Device Registration and Management (Labs, Devices, One-Time Keys) | **Implemented, awaiting verification** |
 | **Phase 6** | Secure Agent API (Contract v2) and Simulator | **Implemented, awaiting verification** |
 | **Phase 7** | Incident Deduplication, Cooldown & Risk Scoring (0–100) | Pending |
 | **Phase 8** | AI Dataset Preparation, TF-IDF + Logistic Regression Classifier | Pending |
@@ -64,6 +64,7 @@
 - Authentication, Argon2id hashing, password policy, lockout, CSRF, NoSQL-safe validators, RBAC (`server/app/security/`, `server/app/models/user.py`, `server/app/services/user_service.py`, `server/app/services/audit_service.py`, `server/app/routes/auth.py`, `server/app/routes/admin_users.py`), and `flask create-super-admin` CLI
 - SOC frontend design system (`static/css/app.css`, `static/js/app.js`, vendored Bootstrap 5 & Chart.js), reusable Jinja macros, role-aware sidebar navigation, and real-data dashboard shells (`server/app/services/dashboard_service.py`, `server/app/routes/dashboard.py`)
 - Frozen Contract v2 Agent API (`server/app/routes/agent_api.py`, `server/app/security/agent_auth.py`, `server/app/services/agent_service.py`, `server/app/models/device.py`) and simulator (`tools/agent_simulator.py`)
+- Lab & Device Registration, one-time API key display/regeneration, 30s online/offline status, RBAC lab scoping, and real dashboard device counts (`server/app/models/lab.py`, `server/app/services/lab_service.py`, `server/app/services/device_service.py`, `server/app/routes/devices.py`)
 
 ---
 
@@ -97,3 +98,4 @@
 | 2026-12-10 | Phase 3 | Implemented Argon2id user model/service, password policy, login/logout/change-password with session regeneration & lockout, CSRF, NoSQL-safe validators, RBAC permissions/decorators, minimal user admin UI, `flask create-super-admin` CLI, `docs/PERMISSIONS.md`, and Phase 3 `pytest` suite. Set Phase 3 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 4 | Vendored Bootstrap 5 & Chart.js locally, created SOC CSS/JS design system, reusable component macros, restyled auth/admin/error templates, implemented role-aware sidebar & real-data dashboard shells/APIs (`/admin/dashboard`, `/faculty/dashboard`, `/lab/dashboard`, `/api/dashboard/*`), `docs/UI_CHECKLIST.md`, and Phase 4 `pytest` suite. Set Phase 4 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 6 | Implemented Contract v2 `/api/agent/*` blueprint (`heartbeat`, `activity`, `event`, `commands`, `commands/<id>/result`), constant-time SHA-256 device API key auth (`agent_auth.py`), explicit CSRF exemption, strict payload validation + query stripping, `device_events` logging, `tools/agent_simulator.py`, and Phase 6 `pytest` suite. Set Phase 6 status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-10 | Phase 5 | Implemented Labs CRUD, Device registration (`SCS-...`), one-time `secrets.token_urlsafe(32)` API key display/regeneration (HMAC-SHA256/SHA-256), edit/deactivate/soft-delete, 30s online/offline status, paginated/filtered `/devices` UI, role/lab-scoped RBAC, real dashboard device counts, and Phase 5 `pytest` suite. Set Phase 5 status to `Implemented, awaiting verification`. | Senior Software Architect |
