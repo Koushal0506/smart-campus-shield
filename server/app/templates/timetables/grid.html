@@ -61,9 +61,25 @@
     <tbody>{% for e in entries %}<tr>
       <td>{{ day_names[e.day_of_week] }}</td><td>{{ e.start_time }} - {{ e.end_time }}</td><td><code>{{ e.subject_code }}</code></td>
       <td>{{ e.faculty_name }}</td><td>{{ e.session_type }}</td><td>{{ e.lab_code or "-" }}</td><td>{{ e.batch or "All" }}</td>
-      <td><form method="post" action="{{ url_for('timetables.timetable_delete_entry', timetable_id=tt._id, entry_id=e._id) }}" class="m-0">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" /><button class="btn btn-outline-danger btn-sm">Remove</button>
-      </form></td>
+      <td>
+        <div class="d-flex gap-1">
+          <form method="post" action="{{ url_for('timetables.timetable_edit_entry', timetable_id=tt._id, entry_id=e._id) }}" class="d-flex gap-1 align-items-center m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="day_of_week" value="{{ e.day_of_week }}" />
+            <input type="hidden" name="subject_code" value="{{ e.subject_code }}" />
+            <input type="hidden" name="faculty_id" value="{{ e.faculty_id }}" />
+            <input type="hidden" name="session_type" value="{{ e.session_type }}" />
+            <input type="hidden" name="lab_code" value="{{ e.lab_code or '' }}" />
+            <input type="hidden" name="batch" value="{{ e.batch or '' }}" />
+            <input name="start_time" type="time" value="{{ e.start_time }}" class="form-control form-control-sm" aria-label="Start time" required />
+            <input name="end_time" type="time" value="{{ e.end_time }}" class="form-control form-control-sm" aria-label="End time" required />
+            <button type="submit" class="btn btn-outline-primary btn-sm">Save</button>
+          </form>
+          <form method="post" action="{{ url_for('timetables.timetable_delete_entry', timetable_id=tt._id, entry_id=e._id) }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" /><button class="btn btn-outline-danger btn-sm">Remove</button>
+          </form>
+        </div>
+      </td>
     </tr>{% endfor %}</tbody>
   </table></div>
   {% else %}{{ empty_state("No entries yet", "Add weekly slots above, then click Approve Timetable when ready.") }}{% endif %}

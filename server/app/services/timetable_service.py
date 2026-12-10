@@ -316,6 +316,123 @@ def add_timetable_entry(
     return doc
 
 
+def update_timetable_entry(
+    *,
+    timetable_id: str,
+    entry_id: str,
+    day_of_week: Any,
+    start_time: Any,
+    end_time: Any,
+    subject_code: Any,
+    faculty_id: Any,
+    session_type: Any,
+    lab_code: Any = "",
+    batch: Any = "",
+    actor_user: dict[str, Any],
+    ip_address: str | None = None,
+    db: Database | None = None,
+) -> dict[str, Any]:
+    """Edit an existing timetable entry while enforcing all overlap rules."""
+    target_db = db if db is not None else get_db()
+    tt = get_timetable_by_id(timetable_id, db=target_db)
+    if tt is None:
+        raise ValidationError("Timetable not found.")
+    if not ObjectId.is_valid(entry_id):
+        raise ValidationError("Invalid entry_id.")
+    entry_oid = ObjectId(entry_id)
+    current_entry = target_db["timetable_entries"].find_one({"_id": entry_oid, "timetable_id": tt["_id"]})
+    if current_entry is None:
+        raise ValidationError("Timetable entry not found.")
+
+    try:
+        dow = int(day_of_week)
+    except (TypeError, ValueError) as exc:
+        raise ValidationError("day_of_week must be an integer 0..6.") from exc
+    if not (0 <= dow <= 6):
+        raise ValidationError("day_of_week must be between 0 (Monday) and 6 (Sunday).")
+
+    s_time = _parse_time_str(start_time, "start_time")
+    e_time = _parse_time_str(end_time, "end_time")
+    if e_time <= s_time:
+        raise ValidationError("end_time must be strictly after start_time.")
+
+    clean_subj = require_string(subject_code, "subject_code", min_len=2, max_len=24).upper()
+    if target_db["subjects"].find_one({"code": clean_subj}) is None:
+        raise ValidationError("Selected subject code does not exist.")
+
+    fac_str = require_string(faculty_id, "faculty_id", min_len=12, max_len=32)
+    fac_doc = get_faculty_by_id(fac_str, db=target_db)
+    if fac_doc is None or not fac_doc.get("is_active", False):
+        raise ValidationError("Selected faculty member does not exist or is inactive.")
+
+    clean_type = validate_choice(session_type, SESSION_TYPES, "session_type")
+    clean_lab = require_string(lab_code or "", "lab_code", min_len=0, max_len=64)
+    if clean_type == "practical" and not clean_lab:
+        raise ValidationError("Practical sessions require a lab.")
+    if clean_lab and find_lab_by_code(clean_lab) is None:
+        raise ValidationError("Selected lab does not exist.")
+    stored_lab = clean_lab or None
+    clean_batch = require_string(batch or "", "batch", min_len=0, max_len=20).upper()
+
+    active_tts = {
+        t["_id"]: t
+        for t in target_db["timetables"].find({"status": {"$in": ["draft", "approved"]}})
+        if _dates_overlap(tt["effective_from"], tt["effective_to"], t["effective_from"], t["effective_to"])
+    }
+    candidate_entries = target_db["timetable_entries"].find(
+        {
+            "timetable_id": {"$in": list(active_tts.keys())},
+            "day_of_week": dow,
+            "_id": {"$ne": entry_oid},
+        }
+    )
+    for existing in candidate_entries:
+        if not _times_overlap(s_time, e_time, existing["start_time"], existing["end_time"]):
+            continue
+        other_tt = active_tts[existing["timetable_id"]]
+        if other_tt["branch"] == tt["branch"] and other_tt["section"] == tt["section"]:
+            ex_batch = existing.get("batch") or ""
+            if not clean_batch or not ex_batch or clean_batch == ex_batch:
+                raise ValidationError(
+                    f"Overlaps existing entry for {tt['branch']} {tt['section']} ({existing['start_time']}-{existing['end_time']})."
+                )
+        if existing["faculty_id"] == fac_doc["_id"]:
+            raise ValidationError(
+                f"Faculty {fac_doc['name']} is already booked at {existing['start_time']}-{existing['end_time']}."
+            )
+        if stored_lab and existing.get("lab_code") == stored_lab:
+            raise ValidationError(
+                f"Lab {stored_lab} is already booked at {existing['start_time']}-{existing['end_time']}."
+            )
+
+    updated = target_db["timetable_entries"].find_one_and_update(
+        {"_id": entry_oid},
+        {
+            "$set": {
+                "day_of_week": dow,
+                "start_time": s_time,
+                "end_time": e_time,
+                "subject_code": clean_subj,
+                "faculty_id": fac_doc["_id"],
+                "session_type": clean_type,
+                "lab_code": stored_lab,
+                "batch": clean_batch,
+                "updated_at": datetime.now(timezone.utc),
+            }
+        },
+        return_document=ReturnDocument.AFTER,
+    )
+    log_event(
+        actor_id=actor_user.get("_id"),
+        action="timetable_entry_updated",
+        target=entry_id,
+        ip=ip_address,
+        outcome="success",
+        details={"day_of_week": dow, "time": f"{s_time}-{e_time}", "subject": clean_subj},
+    )
+    return updated
+
+
 def create_exception(
     *,
     exception_type: Any,

@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 import pytest
 
 from app.security.validators import ValidationError
-from app.services.faculty_service import create_faculty, create_subject
+from app.services.faculty_service import create_faculty, create_subject, update_faculty
 from app.services.lab_service import create_lab
 from app.services.timetable_service import (
     add_timetable_entry,
@@ -15,6 +15,7 @@ from app.services.timetable_service import (
     create_exception,
     create_timetable,
     get_active_entry,
+    update_timetable_entry,
 )
 from app.services.user_service import create_user
 
@@ -184,3 +185,45 @@ def test_timetable_permissions_per_role(client, db_or_skip):
     _login(client, "lab@college.edu")
     assert client.get("/timetables").status_code == 200
     assert client.get("/timetables/faculty").status_code == 200
+
+
+def test_edit_timetable_entry_and_faculty_update(db_or_skip):
+    """Editing an entry enforces overlap rules; faculty active status updates cleanly."""
+    admin = create_user(email="admin@college.edu", name="Admin", role="super_admin", password=_PW)
+    fac = create_faculty(name="Prof Edit", email="edit@college.edu", department="CSE", actor_user=admin, db=db_or_skip)
+    create_subject(code="CS501", name="AI", subject_type="theory", actor_user=admin, db=db_or_skip)
+    tt = create_timetable(
+        branch="CSE", section="A", academic_term="2026-S1",
+        effective_from="2026-12-01", effective_to="2026-12-31", actor_user=admin, db=db_or_skip,
+    )
+    e1 = add_timetable_entry(
+        timetable_id=str(tt["_id"]), day_of_week=1, start_time="09:00", end_time="10:00",
+        subject_code="CS501", faculty_id=str(fac["_id"]), session_type="theory", actor_user=admin, db=db_or_skip,
+    )
+    add_timetable_entry(
+        timetable_id=str(tt["_id"]), day_of_week=1, start_time="10:00", end_time="11:00",
+        subject_code="CS501", faculty_id=str(fac["_id"]), session_type="theory", actor_user=admin, db=db_or_skip,
+    )
+
+    # Expanding e1 into 10:00-11:00 must fail overlap check.
+    with pytest.raises(ValidationError):
+        update_timetable_entry(
+            timetable_id=str(tt["_id"]), entry_id=str(e1["_id"]), day_of_week=1,
+            start_time="09:00", end_time="10:30", subject_code="CS501",
+            faculty_id=str(fac["_id"]), session_type="theory", actor_user=admin, db=db_or_skip,
+        )
+
+    # Valid edit to 08:30-10:00 succeeds.
+    updated = update_timetable_entry(
+        timetable_id=str(tt["_id"]), entry_id=str(e1["_id"]), day_of_week=1,
+        start_time="08:30", end_time="10:00", subject_code="CS501",
+        faculty_id=str(fac["_id"]), session_type="theory", actor_user=admin, db=db_or_skip,
+    )
+    assert updated["start_time"] == "08:30"
+
+    # Deactivate faculty.
+    fac_upd = update_faculty(
+        str(fac["_id"]), name="Prof Edit", email="edit@college.edu",
+        department="CSE", is_active=False, actor_user=admin, db=db_or_skip,
+    )
+    assert fac_upd["is_active"] is False

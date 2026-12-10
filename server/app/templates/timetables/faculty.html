@@ -48,9 +48,24 @@
       <h2 class="h6 fw-bold mb-2">Faculty Directory ({{ faculty_list|length }})</h2>
       {% if faculty_list %}
       <div class="table-responsive"><table class="table table-sm mb-0">
-        <thead><tr><th>Name</th><th>Email</th><th>Dept</th><th>Status</th></tr></thead>
-        <tbody>{% for f in faculty_list %}<tr><td>{{ f.name }}</td><td>{{ f.email }}</td><td>{{ f.department }}</td>
-          <td>{{ status_badge("Active", "online") if f.is_active else status_badge("Inactive", "offline") }}</td></tr>{% endfor %}</tbody>
+        <thead><tr><th>Name</th><th>Email</th><th>Dept</th><th>Status</th><th>Edit</th></tr></thead>
+        <tbody>{% for f in faculty_list %}<tr>
+          <td>{{ f.name }}</td><td>{{ f.email }}</td><td>{{ f.department }}</td>
+          <td>{{ status_badge("Active", "online") if f.is_active else status_badge("Inactive", "offline") }}</td>
+          <td>
+            <form method="post" action="{{ url_for('timetables.faculty_update', faculty_id=f._id) }}" class="d-flex flex-wrap gap-1 align-items-center">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="name" value="{{ f.name }}" />
+              <input type="hidden" name="email" value="{{ f.email }}" />
+              <input type="hidden" name="department" value="{{ f.department }}" />
+              <div class="form-check m-0">
+                <input id="fac-act-{{ f._id }}" type="checkbox" name="is_active" class="form-check-input" {% if f.is_active %}checked{% endif %} />
+                <label for="fac-act-{{ f._id }}" class="form-check-label small">Active</label>
+              </div>
+              <button type="submit" class="btn btn-outline-primary btn-sm">Save</button>
+            </form>
+          </td>
+        </tr>{% endfor %}</tbody>
       </table></div>
       {% else %}{{ empty_state("No faculty records", "Add faculty members above.") }}{% endif %}
     </div>

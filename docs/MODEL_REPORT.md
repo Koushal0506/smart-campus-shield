@@ -1,7 +1,7 @@
 # AI Classifier Evaluation Report — Smart Campus Shield AI
 
-- **Model Version:** `v20261210_171427` (`classifier_v20261210_171427.joblib`)
-- **Generated (UTC):** 2026-12-10T17:14:27Z
+- **Model Version:** `v20261210_172941` (`classifier_v20261210_172941.joblib`)
+- **Generated (UTC):** 2026-12-10T17:29:41Z
 - **Dataset Size:** 315 samples (315 curated seed + 0 admin-labeled)
 - **Evaluation Split:** Stratified 80/20 split (63 held-out test samples)
 - **Measured Test Accuracy:** `1.0000`

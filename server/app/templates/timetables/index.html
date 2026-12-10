@@ -31,7 +31,20 @@
 </div>
 
 <div class="scs-card p-3">
-  <h2 class="h6 fw-bold mb-2">All Timetables</h2>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h2 class="h6 fw-bold mb-0">All Timetables</h2>
+    <form method="get" action="{{ url_for('timetables.timetables_index') }}" class="d-flex gap-1 align-items-center">
+      <select name="branch" class="form-select form-select-sm w-auto" aria-label="Filter by branch">
+        <option value="">All Branches</option>
+        {% for b in branches %}<option value="{{ b }}" {% if filters.branch == b %}selected{% endif %}>{{ b }}</option>{% endfor %}
+      </select>
+      <select name="section" class="form-select form-select-sm w-auto" aria-label="Filter by section">
+        <option value="">All Sections</option>
+        {% for s in sections %}<option value="{{ s }}" {% if filters.section == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn btn-outline-primary btn-sm">Filter</button>
+    </form>
+  </div>
   {% if timetables %}
   <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
     <thead><tr><th>Branch / Sec</th><th>Term</th><th>Effective Range</th><th>Status</th><th></th></tr></thead>

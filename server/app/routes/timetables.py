@@ -32,6 +32,7 @@ from app.services.timetable_service import (
     list_entries_for_timetable,
     list_exceptions,
     list_timetables,
+    update_timetable_entry,
 )
 
 timetables_bp = Blueprint("timetables", __name__)
@@ -40,13 +41,22 @@ timetables_bp = Blueprint("timetables", __name__)
 @timetables_bp.get("/timetables")
 @permission_required("timetable.manage")
 def timetables_index():
-    """List timetables and render creation form."""
+    """List timetables (with optional branch/section filter) and render creation form."""
     branches, sections = get_allowed_branches_and_sections()
+    b_filter = request.args.get("branch", "").strip()
+    s_filter = request.args.get("section", "").strip()
+    all_tts = list_timetables()
+    filtered = [
+        t for t in all_tts
+        if (not b_filter or t.get("branch") == b_filter)
+        and (not s_filter or t.get("section") == s_filter)
+    ]
     return render_template(
         "timetables/index.html",
-        timetables=list_timetables(),
+        timetables=filtered,
         branches=branches,
         sections=sections,
+        filters={"branch": b_filter, "section": s_filter},
         error=request.args.get("error"),
         message=request.args.get("message"),
     )
@@ -119,6 +129,30 @@ def timetable_add_entry(timetable_id: str):
     except ValidationError as exc:
         return redirect(url_for("timetables.timetable_grid", timetable_id=timetable_id, error=str(exc)))
     return redirect(url_for("timetables.timetable_grid", timetable_id=timetable_id, message="Entry added."))
+
+
+@timetables_bp.post("/timetables/<timetable_id>/entries/<entry_id>/edit")
+@permission_required("timetable.manage")
+def timetable_edit_entry(timetable_id: str, entry_id: str):
+    """Edit an existing timetable entry with overlap enforcement."""
+    try:
+        update_timetable_entry(
+            timetable_id=timetable_id,
+            entry_id=entry_id,
+            day_of_week=request.form.get("day_of_week"),
+            start_time=request.form.get("start_time"),
+            end_time=request.form.get("end_time"),
+            subject_code=request.form.get("subject_code"),
+            faculty_id=request.form.get("faculty_id"),
+            session_type=request.form.get("session_type"),
+            lab_code=request.form.get("lab_code", ""),
+            batch=request.form.get("batch", ""),
+            actor_user=g.current_user,
+            ip_address=request.remote_addr,
+        )
+    except ValidationError as exc:
+        return redirect(url_for("timetables.timetable_grid", timetable_id=timetable_id, error=str(exc)))
+    return redirect(url_for("timetables.timetable_grid", timetable_id=timetable_id, message="Entry updated."))
 
 
 @timetables_bp.post("/timetables/<timetable_id>/entries/<entry_id>/delete")
