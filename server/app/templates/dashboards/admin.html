@@ -11,6 +11,12 @@
 {% block content %}
 <h1 class="h4 fw-bold mb-3">SOC Overview</h1>
 
+{% if smtp_configured is defined and not smtp_configured %}
+  <div class="alert alert-warning small" role="alert">
+    <strong>SMTP Not Configured:</strong> Outbound email notifications are currently marked <code>skipped:smtp_not_configured</code>. Configure <code>SMTP_*</code> variables in <code>server/.env</code> (see <code>docs/EMAIL_SETUP.md</code>).
+  </div>
+{% endif %}
+
 <div class="row g-3 mb-4">
   <div class="col-12 col-sm-6 col-xl">
     {{ stat_card("Total Computers", summary.total_computers, "Registered workstations", "stat-total-computers") }}

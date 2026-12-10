@@ -91,6 +91,22 @@ class BaseConfig:
     OCR_TIMEOUT_SECONDS: int = _as_int(os.environ.get("OCR_TIMEOUT_SECONDS"), 60)
     TESSERACT_CMD: str = os.environ.get("TESSERACT_CMD", "")
 
+    # Outbound SMTP Email Notifications
+    SMTP_HOST: str = os.environ.get("SMTP_HOST", "")
+    SMTP_PORT: int = _as_int(os.environ.get("SMTP_PORT"), 587)
+    SMTP_USER: str = os.environ.get("SMTP_USER", "")
+    SMTP_PASSWORD: str = os.environ.get("SMTP_PASSWORD", "")
+    SMTP_FROM: str = os.environ.get("SMTP_FROM", "")
+    SMTP_USE_TLS: bool = _as_bool(os.environ.get("SMTP_USE_TLS"), True)
+    SMTP_TIMEOUT_SECONDS: int = _as_int(os.environ.get("SMTP_TIMEOUT_SECONDS"), 15)
+    EMAIL_MAX_PER_RECIPIENT_PER_HOUR: int = _as_int(
+        os.environ.get("EMAIL_MAX_PER_RECIPIENT_PER_HOUR"), 10
+    )
+    EMAIL_ESCALATION_MINUTES: int = _as_int(
+        os.environ.get("EMAIL_ESCALATION_MINUTES"), 30
+    )
+    APP_BASE_URL: str = os.environ.get("APP_BASE_URL", "http://127.0.0.1:5000")
+
     # Flag used by DB startup ping to decide whether to fail fast
     FAIL_FAST_ON_DB_ERROR: bool = False
 

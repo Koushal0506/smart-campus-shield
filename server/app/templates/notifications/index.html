@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state %}
+{% block title %}Email Notifications - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<h1 class="h4 fw-bold mb-3">Email Notifications</h1>
+
+{% if not smtp_configured %}
+  <div class="alert alert-warning small" role="alert">
+    <strong>SMTP Not Configured:</strong> Outbound notifications are marked <code>skipped:smtp_not_configured</code> until <code>SMTP_*</code> variables are set in <code>server/.env</code>.
+  </div>
+{% endif %}
+
+{% if error %}<div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>{% endif %}
+{% if message %}<div class="alert alert-success py-2 small" role="alert">{{ message }}</div>{% endif %}
+
+<div class="scs-card p-3 mb-4">
+  <h2 class="h6 fw-bold mb-2">Send Test Email</h2>
+  <form method="post" action="{{ url_for('notifications.notifications_test') }}" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="col-12 col-md-5"><label for="test-recip" class="form-label small">Recipient Email</label><input id="test-recip" name="recipient" type="email" class="form-control form-control-sm" required /></div>
+    <div class="col-12 col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100">Send Test Email</button></div>
+  </form>
+</div>
+
+<div class="scs-card p-3">
+  <h2 class="h6 fw-bold mb-2">Notification History ({{ logs|length }})</h2>
+  {% if logs %}
+  <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+    <thead><tr><th>Recipient</th><th>Incident</th><th>Status</th><th>Attempts</th><th>Created (UTC)</th><th>Error Summary</th><th></th></tr></thead>
+    <tbody>{% for row in logs %}<tr>
+      <td>{{ row.recipient }}</td>
+      <td><a href="{{ url_for('incidents.incident_detail', incident_id=row.incident_id) }}"><code>{{ row.incident_id }}</code></a></td>
+      <td><code>{{ row.status }}</code></td>
+      <td>{{ row.attempts }}</td>
+      <td class="small text-muted">{{ row.created_at.strftime('%Y-%m-%d %H:%M:%S') if row.created_at else '-' }}</td>
+      <td class="small text-muted">{{ row.error_summary or "-" }}</td>
+      <td>
+        {% if row.status in ['failed', 'skipped:smtp_not_configured', 'skipped_rate_limit'] %}
+        <form method="post" action="{{ url_for('notifications.notifications_resend', job_id=row._id) }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" /><button class="btn btn-outline-primary btn-sm">Resend</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty_state("No notification logs yet", "Incident alert emails will appear here once incidents are assigned.") }}{% endif %}
+</div>
+{% endblock %}

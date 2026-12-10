@@ -78,7 +78,14 @@
   <div class="col-12 col-lg-6">
     <div class="scs-card p-3 h-100">
       <h2 class="h6 fw-bold mb-2">Notification &amp; Command History</h2>
-      <p class="small text-muted mb-2">Email notifications: {{ email_logs|length }} &middot; Device commands: {{ commands|length }}</p>
+      {% if email_logs %}
+        <div class="table-responsive mb-2"><table class="table table-sm mb-0">
+          <thead><tr><th>Recipient</th><th>Status</th><th>Attempts</th><th>Error</th></tr></thead>
+          <tbody>{% for em in email_logs %}<tr><td class="small">{{ em.recipient }}</td><td><code>{{ em.status }}</code></td><td>{{ em.attempts }}</td><td class="small text-muted">{{ em.error_summary or '-' }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+      {% else %}
+        <p class="small text-muted mb-2">Email notifications: 0 &middot; Device commands: {{ commands|length }}</p>
+      {% endif %}
       {% if inc.reassignment_history %}
         <h3 class="h6 fw-bold small">Reassignment History</h3>
         <ul class="small">{% for h in inc.reassignment_history %}<li>{{ h.from_assignee }} &rarr; {{ h.to_assignee }} ({{ h.reason }})</li>{% endfor %}</ul>

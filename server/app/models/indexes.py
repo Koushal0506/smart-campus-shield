@@ -196,6 +196,20 @@ def ensure_indexes(
         )
     )
 
+    # Email logs: duplicate prevention, hourly rate limits, and restart recovery.
+    created.append(
+        target_db["email_logs"].create_index(
+            [("incident_id", ASCENDING), ("recipient", ASCENDING)],
+            name="idx_email_logs_inc_recip",
+        )
+    )
+    created.append(
+        target_db["email_logs"].create_index(
+            [("status", ASCENDING), ("next_attempt_at", ASCENDING)],
+            name="idx_email_logs_status_next",
+        )
+    )
+
     # Incidents: dashboard filtering by status and recency.
     created.append(
         target_db["incidents"].create_index(

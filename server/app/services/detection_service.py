@@ -16,6 +16,7 @@ from app.ai.classifier import build_feature_text, predict_sample
 from app.models.db import get_db
 from app.routes.realtime import emit_incident_notification
 from app.security.validators import ValidationError, require_string, validate_choice
+from app.services.email_service import queue_incident_notification
 from app.services.incident_service import resolve_incident_assignee
 
 _LOGGER = logging.getLogger(__name__)
@@ -425,6 +426,7 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
         inc_doc["_id"] = res.inserted_id
         created_incidents.append(inc_doc)
         emit_incident_notification(inc_doc)
+        queue_incident_notification(inc_doc, db=target_db)
 
     return created_incidents
 

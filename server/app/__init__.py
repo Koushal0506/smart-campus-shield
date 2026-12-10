@@ -23,11 +23,13 @@ from app.routes.detection import detection_bp
 from app.routes.devices import devices_bp
 from app.routes.health import health_bp
 from app.routes.incidents import incidents_bp
+from app.routes.notifications import notifications_bp
 from app.routes.ocr import ocr_bp
 from app.routes.timetables import timetables_bp
 from app.security.permissions import role_has_permission
 from app.security.validators import ValidationError
 from app.services.detection_service import seed_restricted_rules
+from app.services.email_service import recover_pending_email_jobs
 from app.services.user_service import create_user, has_super_admin
 
 
@@ -64,9 +66,15 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(timetables_bp)
     app.register_blueprint(ocr_bp)
     app.register_blueprint(incidents_bp)
+    app.register_blueprint(notifications_bp)
     app.register_blueprint(agent_bp)
     # Register SocketIO event handlers without shadowing local `app`.
     __import__("app.routes.realtime")
+    if not app.config.get("TESTING", False):
+        try:
+            recover_pending_email_jobs()
+        except Exception:
+            pass
     # /api/agent/* endpoints authenticate via X-Device-Id + X-Api-Key headers (not cookies).
     csrf.exempt(agent_bp)
     _register_context_processors(app)
@@ -98,6 +106,7 @@ def _register_context_processors(app: Flask) -> None:
             if role_has_permission(role, "users.manage"):
                 nav_items.append({"label": "User Management", "url": "/admin/users", "enabled": True})
             if role_has_permission(role, "audit.view"):
+                nav_items.append({"label": "Notifications", "url": "/notifications", "enabled": True})
                 nav_items.append({"label": "Audit Logs", "url": "#", "enabled": False})
             if role_has_permission(role, "devices.manage"):
                 nav_items.append({"label": "Detection Rules", "url": "/detection/rules", "enabled": True})

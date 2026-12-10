@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 11 — Incident Management and Faculty Identification (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 12 — Email Notification System (`Implemented, awaiting verification`)
 - **API Contract Version:** `v2 (frozen)`
 - **Integration Status:** Not started (scheduled for Phase 23)
 - **Deployment Status:** Not deployed (local foundation only)
-- **Next Task:** Verify Phase 11 (`/incidents`, automatic faculty attribution + fallback, lifecycle transitions, SocketIO auth, `pytest`), then begin **Phase 12: Email Notification System**.
+- **Next Task:** Verify Phase 12 (`/notifications`, dashboard SMTP warning, `docs/EMAIL_SETUP.md`, `pytest`), then begin **Phase 13: Real-Time Dashboard & Live Monitoring**.
 
 ---
 
@@ -30,7 +30,7 @@
 | **Phase 9** | Faculty, Subjects & Manual Timetable Management | **Implemented, awaiting verification** |
 | **Phase 10** | Timetable Upload, Tesseract/PyMuPDF OCR & Admin Approval Flow | **Implemented, awaiting verification** |
 | **Phase 11** | Incident Management, Faculty Identification & Real-Time Alerts | **Implemented, awaiting verification** |
-| **Phase 12** | SMTP Email Notification Service & Delivery Logging | Pending |
+| **Phase 12** | SMTP Email Notification Service & Delivery Logging | **Implemented, awaiting verification** |
 | **Phase 13** | Real-Time Dashboard (Bootstrap 5, Chart.js, Flask-SocketIO) | Pending |
 | **Phase 14** | Device Command Lifecycle, RBAC Finalization & Audit Logs | Pending |
 | **Phase 15** | PDF/CSV Report Generation (`reportlab`) & Admin Settings UI | Pending |
@@ -70,6 +70,7 @@
 - Faculty/Subject master CRUD, manual timetable grid, overlap prevention, exception management, and timezone-aware `get_active_entry()` lookup (`server/app/services/faculty_service.py`, `server/app/services/timetable_service.py`, `server/app/routes/timetables.py`)
 - Timetable upload security, Pillow/PyMuPDF/Tesseract OCR pipeline, `rapidfuzz` matching with High/Medium/Low confidence, and draft-only admin review UI (`server/app/services/ocr_service.py`, `server/app/routes/ocr.py`)
 - Incident lifecycle, automatic faculty identification (`timetable -> lab_admin -> unassigned`), reassignment history, false-positive feedback, `/incidents` UI, polling API, and authenticated SocketIO rooms (`server/app/services/incident_service.py`, `server/app/routes/incidents.py`, `server/app/routes/realtime.py`)
+- Outbound SMTP email notifications with STARTTLS, escaped HTML/plain templates, 3-attempt backoff retry, restart recovery, duplicate & hourly rate limits, and `/notifications` UI (`server/app/services/email_service.py`, `server/app/routes/notifications.py`)
 
 ---
 
@@ -110,3 +111,4 @@
 | 2026-12-10 | Phase 9 | Added `update_timetable_entry()` edit workflow + overlap checks, inline faculty active/edit form, branch/section filter on `/timetables`, and expanded `test_timetables.py`. | Senior Software Architect |
 | 2026-12-10 | Phase 10 | Implemented secure timetable upload (`.jpg`/`.jpeg`/`.png`/`.pdf`, MIME + magic-byte + 10MB + PDF page checks, randomized filenames outside `static/`), Pillow/PyMuPDF/Tesseract OCR pipeline, `TESSERACT_CMD` detection, `rapidfuzz` High/Medium/Low confidence matching, background `ocr_jobs`, preview + edit + Draft-only save UI, `docs/OCR_NOTES.md`, and Phase 10 `pytest` suite. Set Phase 10 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 11 | Implemented automatic faculty identification (`timetable -> lab_admin -> unassigned`) with `assignment_reason` & `reassignment_history`, validated incident lifecycle (`open`, `acknowledged`, `resolved`, `escalated`, `admin_intervention_requested`, `false_positive`), false-positive AI feedback, `/incidents` filtered list & detail UI, `/api/incidents/poll`, authenticated/authorized Flask-SocketIO rooms, and Phase 11 `pytest` suite. Set Phase 11 status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-10 | Phase 12 | Implemented `smtplib` + STARTTLS email notifications (`email_service.py`), escaped HTML/plain templates, `skipped:smtp_not_configured` handling + Admin Dashboard warning, 3-attempt exponential backoff & restart recovery, duplicate & hourly rate limits, `/notifications` history/test/resend UI, `docs/EMAIL_SETUP.md`, and Phase 12 mocked-SMTP `pytest` suite. Set Phase 12 status to `Implemented, awaiting verification`. | Senior Software Architect |

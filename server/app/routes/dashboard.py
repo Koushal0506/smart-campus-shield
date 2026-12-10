@@ -7,6 +7,7 @@ from flask import Blueprint, g, jsonify, redirect, render_template, url_for
 from app.extensions import limiter
 from app.security.decorators import login_required_custom, permission_required, roles_required
 from app.services.dashboard_service import get_admin_charts, get_admin_summary
+from app.services.email_service import is_smtp_configured
 
 dashboard_bp = Blueprint("dashboard", __name__)
 
@@ -36,7 +37,11 @@ def index():
 def admin_dashboard():
     """Render the SOC admin dashboard with real MongoDB summary counts."""
     summary = get_admin_summary()
-    return render_template("dashboards/admin.html", summary=summary)
+    return render_template(
+        "dashboards/admin.html",
+        summary=summary,
+        smtp_configured=is_smtp_configured(),
+    )
 
 
 @dashboard_bp.get("/faculty/dashboard")
