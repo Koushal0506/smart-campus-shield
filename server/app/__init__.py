@@ -8,20 +8,23 @@ import uuid
 import click
 from flask import Flask, g
 
+from app.ai.classifier import train_classifier
 from app.config import resolve_config
 from app.errors import register_error_handlers
 from app.extensions import csrf, limiter, socketio
 from app.logging_config import configure_logging
-from app.models.db import init_db
+from app.models.db import get_db, init_db
 from app.models.indexes import ensure_indexes
 from app.routes.admin_users import admin_users_bp
 from app.routes.agent_api import agent_bp
 from app.routes.auth import auth_bp
 from app.routes.dashboard import dashboard_bp
+from app.routes.detection import detection_bp
 from app.routes.devices import devices_bp
 from app.routes.health import health_bp
 from app.security.permissions import role_has_permission
 from app.security.validators import ValidationError
+from app.services.detection_service import seed_restricted_rules
 from app.services.user_service import create_user, has_super_admin
 
 
@@ -54,6 +57,7 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(admin_users_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(devices_bp)
+    app.register_blueprint(detection_bp)
     app.register_blueprint(agent_bp)
     # /api/agent/* endpoints authenticate via X-Device-Id + X-Api-Key headers (not cookies).
     csrf.exempt(agent_bp)
@@ -87,6 +91,10 @@ def _register_context_processors(app: Flask) -> None:
                 nav_items.append({"label": "User Management", "url": "/admin/users", "enabled": True})
             if role_has_permission(role, "audit.view"):
                 nav_items.append({"label": "Audit Logs", "url": "#", "enabled": False})
+            if role_has_permission(role, "devices.manage"):
+                nav_items.append({"label": "Detection Rules", "url": "/detection/rules", "enabled": True})
+            if role_has_permission(role, "settings.manage"):
+                nav_items.append({"label": "AI & Training", "url": "/detection/ai", "enabled": True})
             if role_has_permission(role, "settings.manage"):
                 nav_items.append({"label": "Settings", "url": "/admin/settings", "enabled": True})
             nav_items.append({"label": "Change Password", "url": "/change-password", "enabled": True})
@@ -131,3 +139,18 @@ def _register_cli_commands(app: Flask) -> None:
             raise click.ClickException(str(exc)) from exc
 
         click.echo(f"Created super_admin account for {user['email']}.")
+
+    @app.cli.command("seed-rules")
+    def seed_rules_command() -> None:
+        """Load curated restricted domains and apps into MongoDB idempotently."""
+        counts = seed_restricted_rules()
+        click.echo(f"Seeded {counts['domains']} domains and {counts['apps']} apps.")
+
+    @app.cli.command("train-model")
+    def train_model_command() -> None:
+        """Train TF-IDF + LogisticRegression classifier and write docs/MODEL_REPORT.md."""
+        metrics = train_classifier(db=get_db())
+        click.echo(
+            f"Trained {metrics['version']}: accuracy={metrics['accuracy']:.4f}, "
+            f"macro_f1={metrics['macro_f1']:.4f} (report written to docs/MODEL_REPORT.md)."
+        )

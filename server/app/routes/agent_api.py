@@ -16,6 +16,7 @@ from app.services.agent_service import (
     validate_activity_samples,
     validate_heartbeat_payload,
 )
+from app.services.detection_service import enqueue_detection_batch
 
 agent_bp = Blueprint("agent_api", __name__, url_prefix="/api/agent")
 
@@ -51,6 +52,8 @@ def activity():
         return jsonify({"ok": False, "error": str(exc)}), 400
 
     accepted = store_activity_samples(cleaned)
+    # Run rule/AI detection asynchronously so ingest latency stays low and errors never block uploads.
+    enqueue_detection_batch(cleaned)
     return jsonify({"ok": True, "accepted": accepted}), 200
 
 

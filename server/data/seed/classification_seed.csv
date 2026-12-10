@@ -1,0 +1,316 @@
+text,label
+valorant.exe | VALORANT - Competitive Match | playvalorant.com,game
+steam.exe | Steam Client - Counter-Strike 2 | store.steampowered.com,game
+chrome.exe | Play Free Online Games - Poki | poki.com,game
+robloxplayerbeta.exe | Roblox - Obby World | roblox.com,game
+chrome.exe | Twitch - Live Gaming Streams | twitch.tv,game
+epicgameslauncher.exe | Epic Games Launcher - Fortnite | epicgames.com,game
+chrome.exe | Chess.com - Play Blitz Chess | chess.com,game
+minecraft.exe | Minecraft Launcher 1.21 | minecraft.net,game
+chrome.exe | Miniclip 8 Ball Pool | miniclip.com,game
+valorant.exe | VALORANT - Competitive Match - Tab 1 | playvalorant.com,game
+steam.exe | Steam Client - Counter-Strike 2 - Tab 1 | store.steampowered.com,game
+chrome.exe | Play Free Online Games - Poki - Tab 1 | poki.com,game
+robloxplayerbeta.exe | Roblox - Obby World - Tab 1 | roblox.com,game
+chrome.exe | Twitch - Live Gaming Streams - Tab 1 | twitch.tv,game
+epicgameslauncher.exe | Epic Games Launcher - Fortnite - Tab 1 | epicgames.com,game
+chrome.exe | Chess.com - Play Blitz Chess - Tab 1 | chess.com,game
+minecraft.exe | Minecraft Launcher 1.21 - Tab 1 | minecraft.net,game
+chrome.exe | Miniclip 8 Ball Pool - Tab 1 | miniclip.com,game
+valorant.exe | VALORANT - Competitive Match - Session Active | playvalorant.com,game
+steam.exe | Steam Client - Counter-Strike 2 - Session Active | store.steampowered.com,game
+chrome.exe | Play Free Online Games - Poki - Session Active | poki.com,game
+robloxplayerbeta.exe | Roblox - Obby World - Session Active | roblox.com,game
+chrome.exe | Twitch - Live Gaming Streams - Session Active | twitch.tv,game
+epicgameslauncher.exe | Epic Games Launcher - Fortnite - Session Active | epicgames.com,game
+chrome.exe | Chess.com - Play Blitz Chess - Session Active | chess.com,game
+minecraft.exe | Minecraft Launcher 1.21 - Session Active | minecraft.net,game
+chrome.exe | Miniclip 8 Ball Pool - Session Active | miniclip.com,game
+valorant.exe | VALORANT - Competitive Match - Window | playvalorant.com,game
+steam.exe | Steam Client - Counter-Strike 2 - Window | store.steampowered.com,game
+chrome.exe | Play Free Online Games - Poki - Window | poki.com,game
+robloxplayerbeta.exe | Roblox - Obby World - Window | roblox.com,game
+chrome.exe | Twitch - Live Gaming Streams - Window | twitch.tv,game
+epicgameslauncher.exe | Epic Games Launcher - Fortnite - Window | epicgames.com,game
+chrome.exe | Chess.com - Play Blitz Chess - Window | chess.com,game
+minecraft.exe | Minecraft Launcher 1.21 - Window | minecraft.net,game
+chrome.exe | Miniclip 8 Ball Pool - Window | miniclip.com,game
+valorant.exe | VALORANT - Competitive Match - Lab Workstation | playvalorant.com,game
+steam.exe | Steam Client - Counter-Strike 2 - Lab Workstation | store.steampowered.com,game
+chrome.exe | Play Free Online Games - Poki - Lab Workstation | poki.com,game
+robloxplayerbeta.exe | Roblox - Obby World - Lab Workstation | roblox.com,game
+chrome.exe | Twitch - Live Gaming Streams - Lab Workstation | twitch.tv,game
+epicgameslauncher.exe | Epic Games Launcher - Fortnite - Lab Workstation | epicgames.com,game
+chrome.exe | Chess.com - Play Blitz Chess - Lab Workstation | chess.com,game
+minecraft.exe | Minecraft Launcher 1.21 - Lab Workstation | minecraft.net,game
+chrome.exe | Miniclip 8 Ball Pool - Lab Workstation | miniclip.com,game
+chrome.exe | Netflix - Watch TV Shows Online | netflix.com,entertainment
+chrome.exe | Prime Video - Action Movies | primevideo.com,entertainment
+spotify.exe | Spotify - Top Hits Playlist | spotify.com,entertainment
+chrome.exe | Disney+ Hotstar - Live Cricket | hotstar.com,entertainment
+vlc.exe | VLC media player - Movie_1080p.mkv,entertainment
+chrome.exe | Crunchyroll - Watch Anime | crunchyroll.com,entertainment
+chrome.exe | YouTube - Music Video Mix | youtube.com,entertainment
+msedge.exe | Disney+ - New Releases | disneyplus.com,entertainment
+chrome.exe | JioCinema - Live Match Stream | jiocinema.com,entertainment
+chrome.exe | Netflix - Watch TV Shows Online - Tab 1 | netflix.com,entertainment
+chrome.exe | Prime Video - Action Movies - Tab 1 | primevideo.com,entertainment
+spotify.exe | Spotify - Top Hits Playlist - Tab 1 | spotify.com,entertainment
+chrome.exe | Disney+ Hotstar - Live Cricket - Tab 1 | hotstar.com,entertainment
+vlc.exe | VLC media player - Movie_1080p.mkv - Tab 1,entertainment
+chrome.exe | Crunchyroll - Watch Anime - Tab 1 | crunchyroll.com,entertainment
+chrome.exe | YouTube - Music Video Mix - Tab 1 | youtube.com,entertainment
+msedge.exe | Disney+ - New Releases - Tab 1 | disneyplus.com,entertainment
+chrome.exe | JioCinema - Live Match Stream - Tab 1 | jiocinema.com,entertainment
+chrome.exe | Netflix - Watch TV Shows Online - Session Active | netflix.com,entertainment
+chrome.exe | Prime Video - Action Movies - Session Active | primevideo.com,entertainment
+spotify.exe | Spotify - Top Hits Playlist - Session Active | spotify.com,entertainment
+chrome.exe | Disney+ Hotstar - Live Cricket - Session Active | hotstar.com,entertainment
+vlc.exe | VLC media player - Movie_1080p.mkv - Session Active,entertainment
+chrome.exe | Crunchyroll - Watch Anime - Session Active | crunchyroll.com,entertainment
+chrome.exe | YouTube - Music Video Mix - Session Active | youtube.com,entertainment
+msedge.exe | Disney+ - New Releases - Session Active | disneyplus.com,entertainment
+chrome.exe | JioCinema - Live Match Stream - Session Active | jiocinema.com,entertainment
+chrome.exe | Netflix - Watch TV Shows Online - Window | netflix.com,entertainment
+chrome.exe | Prime Video - Action Movies - Window | primevideo.com,entertainment
+spotify.exe | Spotify - Top Hits Playlist - Window | spotify.com,entertainment
+chrome.exe | Disney+ Hotstar - Live Cricket - Window | hotstar.com,entertainment
+vlc.exe | VLC media player - Movie_1080p.mkv - Window,entertainment
+chrome.exe | Crunchyroll - Watch Anime - Window | crunchyroll.com,entertainment
+chrome.exe | YouTube - Music Video Mix - Window | youtube.com,entertainment
+msedge.exe | Disney+ - New Releases - Window | disneyplus.com,entertainment
+chrome.exe | JioCinema - Live Match Stream - Window | jiocinema.com,entertainment
+chrome.exe | Netflix - Watch TV Shows Online - Lab Workstation | netflix.com,entertainment
+chrome.exe | Prime Video - Action Movies - Lab Workstation | primevideo.com,entertainment
+spotify.exe | Spotify - Top Hits Playlist - Lab Workstation | spotify.com,entertainment
+chrome.exe | Disney+ Hotstar - Live Cricket - Lab Workstation | hotstar.com,entertainment
+vlc.exe | VLC media player - Movie_1080p.mkv - Lab Workstation,entertainment
+chrome.exe | Crunchyroll - Watch Anime - Lab Workstation | crunchyroll.com,entertainment
+chrome.exe | YouTube - Music Video Mix - Lab Workstation | youtube.com,entertainment
+msedge.exe | Disney+ - New Releases - Lab Workstation | disneyplus.com,entertainment
+chrome.exe | JioCinema - Live Match Stream - Lab Workstation | jiocinema.com,entertainment
+chrome.exe | Instagram - Reels and Feed | instagram.com,social
+discord.exe | Discord - General Voice Chat | discord.com,social
+chrome.exe | Facebook - Home Feed | facebook.com,social
+whatsapp.exe | WhatsApp Desktop - Group Chat | web.whatsapp.com,social
+chrome.exe | Reddit - r/memes | reddit.com,social
+telegram.exe | Telegram Desktop - Channels | web.telegram.org,social
+chrome.exe | X / Twitter - Trending Now | x.com,social
+chrome.exe | Snapchat Web - Stories | snapchat.com,social
+chrome.exe | TikTok - For You Feed | tiktok.com,social
+chrome.exe | Instagram - Reels and Feed - Tab 1 | instagram.com,social
+discord.exe | Discord - General Voice Chat - Tab 1 | discord.com,social
+chrome.exe | Facebook - Home Feed - Tab 1 | facebook.com,social
+whatsapp.exe | WhatsApp Desktop - Group Chat - Tab 1 | web.whatsapp.com,social
+chrome.exe | Reddit - r/memes - Tab 1 | reddit.com,social
+telegram.exe | Telegram Desktop - Channels - Tab 1 | web.telegram.org,social
+chrome.exe | X / Twitter - Trending Now - Tab 1 | x.com,social
+chrome.exe | Snapchat Web - Stories - Tab 1 | snapchat.com,social
+chrome.exe | TikTok - For You Feed - Tab 1 | tiktok.com,social
+chrome.exe | Instagram - Reels and Feed - Session Active | instagram.com,social
+discord.exe | Discord - General Voice Chat - Session Active | discord.com,social
+chrome.exe | Facebook - Home Feed - Session Active | facebook.com,social
+whatsapp.exe | WhatsApp Desktop - Group Chat - Session Active | web.whatsapp.com,social
+chrome.exe | Reddit - r/memes - Session Active | reddit.com,social
+telegram.exe | Telegram Desktop - Channels - Session Active | web.telegram.org,social
+chrome.exe | X / Twitter - Trending Now - Session Active | x.com,social
+chrome.exe | Snapchat Web - Stories - Session Active | snapchat.com,social
+chrome.exe | TikTok - For You Feed - Session Active | tiktok.com,social
+chrome.exe | Instagram - Reels and Feed - Window | instagram.com,social
+discord.exe | Discord - General Voice Chat - Window | discord.com,social
+chrome.exe | Facebook - Home Feed - Window | facebook.com,social
+whatsapp.exe | WhatsApp Desktop - Group Chat - Window | web.whatsapp.com,social
+chrome.exe | Reddit - r/memes - Window | reddit.com,social
+telegram.exe | Telegram Desktop - Channels - Window | web.telegram.org,social
+chrome.exe | X / Twitter - Trending Now - Window | x.com,social
+chrome.exe | Snapchat Web - Stories - Window | snapchat.com,social
+chrome.exe | TikTok - For You Feed - Window | tiktok.com,social
+chrome.exe | Instagram - Reels and Feed - Lab Workstation | instagram.com,social
+discord.exe | Discord - General Voice Chat - Lab Workstation | discord.com,social
+chrome.exe | Facebook - Home Feed - Lab Workstation | facebook.com,social
+whatsapp.exe | WhatsApp Desktop - Group Chat - Lab Workstation | web.whatsapp.com,social
+chrome.exe | Reddit - r/memes - Lab Workstation | reddit.com,social
+telegram.exe | Telegram Desktop - Channels - Lab Workstation | web.telegram.org,social
+chrome.exe | X / Twitter - Trending Now - Lab Workstation | x.com,social
+chrome.exe | Snapchat Web - Stories - Lab Workstation | snapchat.com,social
+chrome.exe | TikTok - For You Feed - Lab Workstation | tiktok.com,social
+chrome.exe | Adult Video Hub - Trending | pornhub.com,adult
+msedge.exe | Free Adult Clips HD | xvideos.com,adult
+chrome.exe | Explicit Adult Stream | xnxx.com,adult
+chrome.exe | Creator Subscription Feed | onlyfans.com,adult
+firefox.exe | NSFW Adult Gallery | redtube.com,adult
+chrome.exe | 18+ Mature Content Portal | youporn.com,adult
+msedge.exe | Adult Cam Live Rooms | chaturbate.com,adult
+chrome.exe | Uncensored Adult Forum | xhamster.com,adult
+chrome.exe | Explicit Mature Videos | spankbang.com,adult
+chrome.exe | Adult Video Hub - Trending - Tab 1 | pornhub.com,adult
+msedge.exe | Free Adult Clips HD - Tab 1 | xvideos.com,adult
+chrome.exe | Explicit Adult Stream - Tab 1 | xnxx.com,adult
+chrome.exe | Creator Subscription Feed - Tab 1 | onlyfans.com,adult
+firefox.exe | NSFW Adult Gallery - Tab 1 | redtube.com,adult
+chrome.exe | 18+ Mature Content Portal - Tab 1 | youporn.com,adult
+msedge.exe | Adult Cam Live Rooms - Tab 1 | chaturbate.com,adult
+chrome.exe | Uncensored Adult Forum - Tab 1 | xhamster.com,adult
+chrome.exe | Explicit Mature Videos - Tab 1 | spankbang.com,adult
+chrome.exe | Adult Video Hub - Trending - Session Active | pornhub.com,adult
+msedge.exe | Free Adult Clips HD - Session Active | xvideos.com,adult
+chrome.exe | Explicit Adult Stream - Session Active | xnxx.com,adult
+chrome.exe | Creator Subscription Feed - Session Active | onlyfans.com,adult
+firefox.exe | NSFW Adult Gallery - Session Active | redtube.com,adult
+chrome.exe | 18+ Mature Content Portal - Session Active | youporn.com,adult
+msedge.exe | Adult Cam Live Rooms - Session Active | chaturbate.com,adult
+chrome.exe | Uncensored Adult Forum - Session Active | xhamster.com,adult
+chrome.exe | Explicit Mature Videos - Session Active | spankbang.com,adult
+chrome.exe | Adult Video Hub - Trending - Window | pornhub.com,adult
+msedge.exe | Free Adult Clips HD - Window | xvideos.com,adult
+chrome.exe | Explicit Adult Stream - Window | xnxx.com,adult
+chrome.exe | Creator Subscription Feed - Window | onlyfans.com,adult
+firefox.exe | NSFW Adult Gallery - Window | redtube.com,adult
+chrome.exe | 18+ Mature Content Portal - Window | youporn.com,adult
+msedge.exe | Adult Cam Live Rooms - Window | chaturbate.com,adult
+chrome.exe | Uncensored Adult Forum - Window | xhamster.com,adult
+chrome.exe | Explicit Mature Videos - Window | spankbang.com,adult
+chrome.exe | Adult Video Hub - Trending - Lab Workstation | pornhub.com,adult
+msedge.exe | Free Adult Clips HD - Lab Workstation | xvideos.com,adult
+chrome.exe | Explicit Adult Stream - Lab Workstation | xnxx.com,adult
+chrome.exe | Creator Subscription Feed - Lab Workstation | onlyfans.com,adult
+firefox.exe | NSFW Adult Gallery - Lab Workstation | redtube.com,adult
+chrome.exe | 18+ Mature Content Portal - Lab Workstation | youporn.com,adult
+msedge.exe | Adult Cam Live Rooms - Lab Workstation | chaturbate.com,adult
+chrome.exe | Uncensored Adult Forum - Lab Workstation | xhamster.com,adult
+chrome.exe | Explicit Mature Videos - Lab Workstation | spankbang.com,adult
+nordvpn.exe | NordVPN - Connected to US Server | nordvpn.com,proxy_vpn
+chrome.exe | CroxyProxy - Free Web Proxy | croxyproxy.com,proxy_vpn
+protonvpn.exe | Proton VPN - Secure Core | protonvpn.com,proxy_vpn
+tor.exe | Tor Browser - Onion Routing | torproject.org,proxy_vpn
+openvpn-gui.exe | OpenVPN GUI - Tunnel Connected | openvpn.net,proxy_vpn
+psiphon3.exe | Psiphon 3 - Bypass Firewall | psiphon.ca,proxy_vpn
+chrome.exe | HideMyAss Free Web Proxy | hidemyass.com,proxy_vpn
+chrome.exe | ExpressVPN - Fast Anonymous VPN | expressvpn.com,proxy_vpn
+msedge.exe | Ultrasurf Proxy Extension | ultrasurf.us,proxy_vpn
+nordvpn.exe | NordVPN - Connected to US Server - Tab 1 | nordvpn.com,proxy_vpn
+chrome.exe | CroxyProxy - Free Web Proxy - Tab 1 | croxyproxy.com,proxy_vpn
+protonvpn.exe | Proton VPN - Secure Core - Tab 1 | protonvpn.com,proxy_vpn
+tor.exe | Tor Browser - Onion Routing - Tab 1 | torproject.org,proxy_vpn
+openvpn-gui.exe | OpenVPN GUI - Tunnel Connected - Tab 1 | openvpn.net,proxy_vpn
+psiphon3.exe | Psiphon 3 - Bypass Firewall - Tab 1 | psiphon.ca,proxy_vpn
+chrome.exe | HideMyAss Free Web Proxy - Tab 1 | hidemyass.com,proxy_vpn
+chrome.exe | ExpressVPN - Fast Anonymous VPN - Tab 1 | expressvpn.com,proxy_vpn
+msedge.exe | Ultrasurf Proxy Extension - Tab 1 | ultrasurf.us,proxy_vpn
+nordvpn.exe | NordVPN - Connected to US Server - Session Active | nordvpn.com,proxy_vpn
+chrome.exe | CroxyProxy - Free Web Proxy - Session Active | croxyproxy.com,proxy_vpn
+protonvpn.exe | Proton VPN - Secure Core - Session Active | protonvpn.com,proxy_vpn
+tor.exe | Tor Browser - Onion Routing - Session Active | torproject.org,proxy_vpn
+openvpn-gui.exe | OpenVPN GUI - Tunnel Connected - Session Active | openvpn.net,proxy_vpn
+psiphon3.exe | Psiphon 3 - Bypass Firewall - Session Active | psiphon.ca,proxy_vpn
+chrome.exe | HideMyAss Free Web Proxy - Session Active | hidemyass.com,proxy_vpn
+chrome.exe | ExpressVPN - Fast Anonymous VPN - Session Active | expressvpn.com,proxy_vpn
+msedge.exe | Ultrasurf Proxy Extension - Session Active | ultrasurf.us,proxy_vpn
+nordvpn.exe | NordVPN - Connected to US Server - Window | nordvpn.com,proxy_vpn
+chrome.exe | CroxyProxy - Free Web Proxy - Window | croxyproxy.com,proxy_vpn
+protonvpn.exe | Proton VPN - Secure Core - Window | protonvpn.com,proxy_vpn
+tor.exe | Tor Browser - Onion Routing - Window | torproject.org,proxy_vpn
+openvpn-gui.exe | OpenVPN GUI - Tunnel Connected - Window | openvpn.net,proxy_vpn
+psiphon3.exe | Psiphon 3 - Bypass Firewall - Window | psiphon.ca,proxy_vpn
+chrome.exe | HideMyAss Free Web Proxy - Window | hidemyass.com,proxy_vpn
+chrome.exe | ExpressVPN - Fast Anonymous VPN - Window | expressvpn.com,proxy_vpn
+msedge.exe | Ultrasurf Proxy Extension - Window | ultrasurf.us,proxy_vpn
+nordvpn.exe | NordVPN - Connected to US Server - Lab Workstation | nordvpn.com,proxy_vpn
+chrome.exe | CroxyProxy - Free Web Proxy - Lab Workstation | croxyproxy.com,proxy_vpn
+protonvpn.exe | Proton VPN - Secure Core - Lab Workstation | protonvpn.com,proxy_vpn
+tor.exe | Tor Browser - Onion Routing - Lab Workstation | torproject.org,proxy_vpn
+openvpn-gui.exe | OpenVPN GUI - Tunnel Connected - Lab Workstation | openvpn.net,proxy_vpn
+psiphon3.exe | Psiphon 3 - Bypass Firewall - Lab Workstation | psiphon.ca,proxy_vpn
+chrome.exe | HideMyAss Free Web Proxy - Lab Workstation | hidemyass.com,proxy_vpn
+chrome.exe | ExpressVPN - Fast Anonymous VPN - Lab Workstation | expressvpn.com,proxy_vpn
+msedge.exe | Ultrasurf Proxy Extension - Lab Workstation | ultrasurf.us,proxy_vpn
+mimikatz.exe | Administrator: mimikatz # sekurlsa,malicious
+nmap.exe | nmap -sS -p- 192.168.10.0/24,malicious
+chrome.exe | Exploit-DB - Privilege Escalation PoC | exploit-db.com,malicious
+powershell.exe | Invoke-Mimikatz -DumpCreds,malicious
+cmd.exe | netsh wlan show profiles key=clear,malicious
+chrome.exe | EICAR Anti-Malware Testfile | eicar.org,malicious
+python.exe | reverse_shell_payload.py | pastebin.com,malicious
+chrome.exe | SQLMap Automated Injection Tool | sqlmap.org,malicious
+hydra.exe | THC-Hydra SSH Brute Force,malicious
+mimikatz.exe | Administrator: mimikatz # sekurlsa - Tab 1,malicious
+nmap.exe | nmap -sS -p- 192.168.10.0/24 - Tab 1,malicious
+chrome.exe | Exploit-DB - Privilege Escalation PoC - Tab 1 | exploit-db.com,malicious
+powershell.exe | Invoke-Mimikatz -DumpCreds - Tab 1,malicious
+cmd.exe | netsh wlan show profiles key=clear - Tab 1,malicious
+chrome.exe | EICAR Anti-Malware Testfile - Tab 1 | eicar.org,malicious
+python.exe | reverse_shell_payload.py - Tab 1 | pastebin.com,malicious
+chrome.exe | SQLMap Automated Injection Tool - Tab 1 | sqlmap.org,malicious
+hydra.exe | THC-Hydra SSH Brute Force - Tab 1,malicious
+mimikatz.exe | Administrator: mimikatz # sekurlsa - Session Active,malicious
+nmap.exe | nmap -sS -p- 192.168.10.0/24 - Session Active,malicious
+chrome.exe | Exploit-DB - Privilege Escalation PoC - Session Active | exploit-db.com,malicious
+powershell.exe | Invoke-Mimikatz -DumpCreds - Session Active,malicious
+cmd.exe | netsh wlan show profiles key=clear - Session Active,malicious
+chrome.exe | EICAR Anti-Malware Testfile - Session Active | eicar.org,malicious
+python.exe | reverse_shell_payload.py - Session Active | pastebin.com,malicious
+chrome.exe | SQLMap Automated Injection Tool - Session Active | sqlmap.org,malicious
+hydra.exe | THC-Hydra SSH Brute Force - Session Active,malicious
+mimikatz.exe | Administrator: mimikatz # sekurlsa - Window,malicious
+nmap.exe | nmap -sS -p- 192.168.10.0/24 - Window,malicious
+chrome.exe | Exploit-DB - Privilege Escalation PoC - Window | exploit-db.com,malicious
+powershell.exe | Invoke-Mimikatz -DumpCreds - Window,malicious
+cmd.exe | netsh wlan show profiles key=clear - Window,malicious
+chrome.exe | EICAR Anti-Malware Testfile - Window | eicar.org,malicious
+python.exe | reverse_shell_payload.py - Window | pastebin.com,malicious
+chrome.exe | SQLMap Automated Injection Tool - Window | sqlmap.org,malicious
+hydra.exe | THC-Hydra SSH Brute Force - Window,malicious
+mimikatz.exe | Administrator: mimikatz # sekurlsa - Lab Workstation,malicious
+nmap.exe | nmap -sS -p- 192.168.10.0/24 - Lab Workstation,malicious
+chrome.exe | Exploit-DB - Privilege Escalation PoC - Lab Workstation | exploit-db.com,malicious
+powershell.exe | Invoke-Mimikatz -DumpCreds - Lab Workstation,malicious
+cmd.exe | netsh wlan show profiles key=clear - Lab Workstation,malicious
+chrome.exe | EICAR Anti-Malware Testfile - Lab Workstation | eicar.org,malicious
+python.exe | reverse_shell_payload.py - Lab Workstation | pastebin.com,malicious
+chrome.exe | SQLMap Automated Injection Tool - Lab Workstation | sqlmap.org,malicious
+hydra.exe | THC-Hydra SSH Brute Force - Lab Workstation,malicious
+code.exe | assignment.py - Visual Studio Code,safe
+chrome.exe | Python 3.12 Documentation | docs.python.org,safe
+chrome.exe | GitHub - Pull Requests | github.com,safe
+winword.exe | Lab_Report_Final.docx - Microsoft Word,safe
+pycharm64.exe | data_structures - PyCharm,safe
+chrome.exe | Stack Overflow - Python Dictionary | stackoverflow.com,safe
+acrobat.exe | DBMS_Unit3_Notes.pdf - Adobe Reader,safe
+chrome.exe | NPTEL Online Courses - Lecture 4 | nptel.ac.in,safe
+excel.exe | Experiment_Readings.xlsx - Excel,safe
+code.exe | assignment.py - Visual Studio Code - Tab 1,safe
+chrome.exe | Python 3.12 Documentation - Tab 1 | docs.python.org,safe
+chrome.exe | GitHub - Pull Requests - Tab 1 | github.com,safe
+winword.exe | Lab_Report_Final.docx - Microsoft Word - Tab 1,safe
+pycharm64.exe | data_structures - PyCharm - Tab 1,safe
+chrome.exe | Stack Overflow - Python Dictionary - Tab 1 | stackoverflow.com,safe
+acrobat.exe | DBMS_Unit3_Notes.pdf - Adobe Reader - Tab 1,safe
+chrome.exe | NPTEL Online Courses - Lecture 4 - Tab 1 | nptel.ac.in,safe
+excel.exe | Experiment_Readings.xlsx - Excel - Tab 1,safe
+code.exe | assignment.py - Visual Studio Code - Session Active,safe
+chrome.exe | Python 3.12 Documentation - Session Active | docs.python.org,safe
+chrome.exe | GitHub - Pull Requests - Session Active | github.com,safe
+winword.exe | Lab_Report_Final.docx - Microsoft Word - Session Active,safe
+pycharm64.exe | data_structures - PyCharm - Session Active,safe
+chrome.exe | Stack Overflow - Python Dictionary - Session Active | stackoverflow.com,safe
+acrobat.exe | DBMS_Unit3_Notes.pdf - Adobe Reader - Session Active,safe
+chrome.exe | NPTEL Online Courses - Lecture 4 - Session Active | nptel.ac.in,safe
+excel.exe | Experiment_Readings.xlsx - Excel - Session Active,safe
+code.exe | assignment.py - Visual Studio Code - Window,safe
+chrome.exe | Python 3.12 Documentation - Window | docs.python.org,safe
+chrome.exe | GitHub - Pull Requests - Window | github.com,safe
+winword.exe | Lab_Report_Final.docx - Microsoft Word - Window,safe
+pycharm64.exe | data_structures - PyCharm - Window,safe
+chrome.exe | Stack Overflow - Python Dictionary - Window | stackoverflow.com,safe
+acrobat.exe | DBMS_Unit3_Notes.pdf - Adobe Reader - Window,safe
+chrome.exe | NPTEL Online Courses - Lecture 4 - Window | nptel.ac.in,safe
+excel.exe | Experiment_Readings.xlsx - Excel - Window,safe
+code.exe | assignment.py - Visual Studio Code - Lab Workstation,safe
+chrome.exe | Python 3.12 Documentation - Lab Workstation | docs.python.org,safe
+chrome.exe | GitHub - Pull Requests - Lab Workstation | github.com,safe
+winword.exe | Lab_Report_Final.docx - Microsoft Word - Lab Workstation,safe
+pycharm64.exe | data_structures - PyCharm - Lab Workstation,safe
+chrome.exe | Stack Overflow - Python Dictionary - Lab Workstation | stackoverflow.com,safe
+acrobat.exe | DBMS_Unit3_Notes.pdf - Adobe Reader - Lab Workstation,safe
+chrome.exe | NPTEL Online Courses - Lecture 4 - Lab Workstation | nptel.ac.in,safe
+excel.exe | Experiment_Readings.xlsx - Excel - Lab Workstation,safe

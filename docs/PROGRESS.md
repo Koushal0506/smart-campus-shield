@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 7 — Activity Storage and Device Health (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 8 — Detection Engine and AI Risk Analysis (`Implemented, awaiting verification`)
 - **API Contract Version:** `v2 (frozen)`
 - **Integration Status:** Not started (scheduled for Phase 23)
 - **Deployment Status:** Not deployed (local foundation only)
-- **Next Task:** Verify Phase 7 (`/devices/<id>` Health Panel & Activity tab, `/admin/settings` retention, `pytest`), then begin **Phase 8: Rule-Based Detection Engine & Risk Scoring**.
+- **Next Task:** Verify Phase 8 (`flask seed-rules`, `flask train-model`, `docs/MODEL_REPORT.md`, `/detection/rules`, `/detection/ai`, `pytest`), then begin **Phase 9** (or next scheduled phase).
 
 ---
 
@@ -26,7 +26,7 @@
 | **Phase 5** | Device Registration and Management (Labs, Devices, One-Time Keys) | **Implemented, awaiting verification** |
 | **Phase 6** | Secure Agent API (Contract v2) and Simulator | **Implemented, awaiting verification** |
 | **Phase 7** | Activity Storage, Privacy Guard, Device Health & Retention | **Implemented, awaiting verification** |
-| **Phase 8** | AI Dataset Preparation, TF-IDF + Logistic Regression Classifier | Pending |
+| **Phase 8** | Detection Engine (2-Min Rule, Risk 0–100) & AI Risk Analysis | **Implemented, awaiting verification** |
 | **Phase 9** | IsolationForest Anomaly Detection & Model Evaluation Metrics | Pending |
 | **Phase 10** | Timetable Upload, Tesseract/PyMuPDF OCR & Admin Approval Flow | Pending |
 | **Phase 11** | Timetable-Based Faculty Identification & Fallback Logic | Pending |
@@ -66,6 +66,7 @@
 - Frozen Contract v2 Agent API (`server/app/routes/agent_api.py`, `server/app/security/agent_auth.py`, `server/app/services/agent_service.py`, `server/app/models/device.py`) and simulator (`tools/agent_simulator.py`)
 - Lab & Device Registration, one-time API key display/regeneration, 30s online/offline status, RBAC lab scoping, and real dashboard device counts (`server/app/models/lab.py`, `server/app/services/lab_service.py`, `server/app/services/device_service.py`, `server/app/routes/devices.py`)
 - Activity normalization, privacy guard, idempotent bulk storage, compound/TTL indexes, device health states (`healthy`/`stale`/`tamper_suspected`/`outdated_version`), `/api/devices/<id>/*` read APIs, and `/admin/settings` retention (`server/app/services/activity_service.py`)
+- Rule engine, 2-minute continuous streak tracker, deduplication/cooldown, 0–100 risk scoring, TF-IDF + LogisticRegression classifier, IsolationForest anomaly detector, background ingest hook, and `/detection/*` admin UI (`server/app/services/detection_service.py`, `server/app/ai/`, `server/app/routes/detection.py`)
 
 ---
 
@@ -101,3 +102,4 @@
 | 2026-12-10 | Phase 6 | Implemented Contract v2 `/api/agent/*` blueprint (`heartbeat`, `activity`, `event`, `commands`, `commands/<id>/result`), constant-time SHA-256 device API key auth (`agent_auth.py`), explicit CSRF exemption, strict payload validation + query stripping, `device_events` logging, `tools/agent_simulator.py`, and Phase 6 `pytest` suite. Set Phase 6 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 5 | Implemented Labs CRUD, Device registration (`SCS-...`), one-time `secrets.token_urlsafe(32)` API key display/regeneration (HMAC-SHA256/SHA-256), edit/deactivate/soft-delete, 30s online/offline status, paginated/filtered `/devices` UI, role/lab-scoped RBAC, real dashboard device counts, and Phase 5 `pytest` suite. Set Phase 5 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 7 | Finalized idempotent activity bulk storage (`ordered=False`), domain/registrable-domain normalization, strict privacy guard, `(lab_code, timestamp)` & `(domain, timestamp)` indexes, configurable 7–365d TTL retention (`/admin/settings`), device health computation + tamper clear, `/api/devices/<id>/activity|top|health` APIs, Device Detail Health & Activity UI, and Phase 7 `pytest` + `explain()` suite. Set Phase 7 status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-10 | Phase 8 | Implemented rule engine (`restricted_domains`/`apps`, lab whitelists, 2-min continuous streak + 30s gap + 10-min cooldown), 0–100 risk scoring (`docs/DETECTION.md`), 315-row `classification_seed.csv`, TF-IDF + LogisticRegression (`flask train-model` + `docs/MODEL_REPORT.md` + versioning/rollback), IsolationForest anomaly check, background ingest hook, `/detection/rules` & `/detection/ai` UI, and Phase 8 `pytest` suite. Set Phase 8 status to `Implemented, awaiting verification`. | Senior Software Architect |

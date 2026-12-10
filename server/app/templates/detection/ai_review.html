@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state %}
+{% block title %}AI Classification &amp; Training - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h4 fw-bold mb-0">AI Classifier &amp; Review Queue</h1>
+  <div class="d-flex gap-2">
+    <form method="post" action="{{ url_for('detection.ai_retrain') }}" class="m-0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="btn btn-primary btn-sm">Retrain Model</button>
+    </form>
+    <form method="post" action="{{ url_for('detection.ai_rollback') }}" class="m-0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="btn btn-outline-warning btn-sm">Rollback Previous</button>
+    </form>
+  </div>
+</div>
+
+{% if error %}<div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>{% endif %}
+{% if message %}<div class="alert alert-success py-2 small" role="alert">{{ message }}</div>{% endif %}
+
+<div class="scs-card p-3 mb-4">
+  <h2 class="h6 fw-bold mb-2">Add Labeled Training Sample</h2>
+  <form method="post" action="{{ url_for('detection.ai_add_label') }}" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="col-12 col-md-7"><label for="lbl-text" class="form-label small">Feature Text (app | title | domain)</label><input id="lbl-text" name="text" class="form-control form-control-sm" required /></div>
+    <div class="col-8 col-md-3"><label for="lbl-cat" class="form-label small">Label</label>
+      <select id="lbl-cat" name="label" class="form-select form-select-sm">{% for l in labels %}<option value="{{ l }}">{{ l }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-4 col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100">Save Label</button></div>
+  </form>
+</div>
+
+<div class="scs-card p-3">
+  <h2 class="h6 fw-bold mb-2">Low-Confidence Samples Needing Review ({{ review_items|length }})</h2>
+  {% if review_items %}
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th>Text</th><th>Predicted</th><th>Confidence</th><th>Assign Label</th></tr></thead>
+    <tbody>{% for r in review_items %}<tr>
+      <td class="small">{{ r.text }}</td><td>{{ r.predicted_label }}</td><td>{{ r.confidence }}</td>
+      <td>
+        <form method="post" action="{{ url_for('detection.ai_add_label') }}" class="d-flex gap-1">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="queue_id" value="{{ r._id }}" />
+          <input type="hidden" name="text" value="{{ r.text }}" />
+          <select name="label" class="form-select form-select-sm w-auto">{% for l in labels %}<option value="{{ l }}">{{ l }}</option>{% endfor %}</select>
+          <button type="submit" class="btn btn-outline-primary btn-sm">Label</button>
+        </form>
+      </td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty_state("No samples awaiting review", "Low-confidence AI predictions will appear here for human verification.") }}{% endif %}
+</div>
+{% endblock %}

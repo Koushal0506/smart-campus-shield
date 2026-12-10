@@ -132,6 +132,36 @@ def ensure_indexes(
         )
     )
 
+    # Detection rules & streaks: fast lookup during activity ingest.
+    created.append(
+        target_db["restricted_domains"].create_index(
+            [("domain", ASCENDING)],
+            unique=True,
+            name="uniq_restricted_domains_domain",
+        )
+    )
+    created.append(
+        target_db["restricted_apps"].create_index(
+            [("app_name", ASCENDING)],
+            unique=True,
+            name="uniq_restricted_apps_app",
+        )
+    )
+    created.append(
+        target_db["device_streaks"].create_index(
+            [("device_id", ASCENDING), ("category", ASCENDING)],
+            unique=True,
+            name="uniq_device_streaks_dev_cat",
+        )
+    )
+    created.append(
+        target_db["lab_whitelists"].create_index(
+            [("lab_code", ASCENDING), ("item_type", ASCENDING), ("value", ASCENDING)],
+            unique=True,
+            name="uniq_lab_whitelists",
+        )
+    )
+
     # Incidents: dashboard filtering by status and recency.
     created.append(
         target_db["incidents"].create_index(
