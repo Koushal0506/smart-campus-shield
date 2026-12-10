@@ -9,6 +9,8 @@ from tkinter import messagebox
 
 from scs_agent import CONSENT_NOTICE_VERSION, __version__
 from scs_agent.collector.collector import ActivityCollector
+from scs_agent.commands.executor import CommandExecutor
+from scs_agent.commands.state_store import CommandStateStore
 from scs_agent.config.store import (
     CorruptedConfigError,
     backup_corrupted_config,
@@ -23,8 +25,10 @@ from scs_agent.network.api_client import AgentApiClient
 from scs_agent.network.offline_queue import OfflineQueue
 from scs_agent.network.workers import AgentWorkers
 from scs_agent.ui.consent_window import show_consent_window
+from scs_agent.ui.lock_overlay import SoftLockManager
 from scs_agent.ui.setup_window import show_setup_window
-from scs_agent.ui.tray import AgentTrayApp
+from scs_agent.ui.tray import AgentState, AgentTrayApp
+from scs_agent.ui.warn_dialog import show_warn_dialog
 from scs_agent.utils.logging_setup import configure_agent_logging
 from scs_agent.utils.single_instance import SingleInstanceGuard
 
@@ -91,6 +95,7 @@ def main() -> int:
             logger.info("Consent accepted (version=%s, ts=%s)", config.consent_version, config.consent_timestamp)
 
         offline_queue = OfflineQueue(app_dir / "queue.db")
+        state_store = CommandStateStore(app_dir / "command_state.json")
         api_client = AgentApiClient(
             server_url=config.server_url,
             device_id=config.device_id,
@@ -99,6 +104,48 @@ def main() -> int:
         collector = ActivityCollector()
 
         tray_holder: dict[str, AgentTrayApp] = {}
+
+        def _set_tray_state(st: AgentState) -> None:
+            t = tray_holder.get("tray")
+            if t is not None:
+                t.set_state(st)
+
+        def _on_lock_expired() -> None:
+            state_store.clear_lock()
+            _set_tray_state(AgentState.CONNECTED)
+
+        def _on_emergency_override() -> None:
+            state_store.clear_lock()
+            _set_tray_state(AgentState.CONNECTED)
+            try:
+                api_client.send_event(
+                    event_type="lock_overridden",
+                    detail="Soft-lock overlay overridden via emergency password.",
+                )
+            except Exception as exc:
+                logger.warning("Failed to send lock_overridden event: %s", exc)
+
+        lock_manager = SoftLockManager(
+            emergency_password_hash=config.emergency_password_hash,
+            on_expired=_on_lock_expired,
+            on_emergency_override=_on_emergency_override,
+        )
+
+        executor = CommandExecutor(
+            state_store=state_store,
+            report_result_fn=lambda cid, st, det: api_client.send_command_result(
+                cid, status=st, detail=det
+            ),
+            show_warn_fn=show_warn_dialog,
+            show_lock_fn=lambda exp, rsn: (
+                lock_manager.show(exp, rsn),
+                _set_tray_state(AgentState.LOCKED),
+            ),
+            hide_lock_fn=lambda: (
+                lock_manager.hide(),
+                _set_tray_state(AgentState.CONNECTED),
+            ),
+        )
 
         def _on_auth_rejected(err: str) -> None:
             t = tray_holder.get("tray")
@@ -114,8 +161,13 @@ def main() -> int:
             api_client=api_client,
             collector=collector,
             offline_queue=offline_queue,
-            on_state_change=lambda st: tray_holder["tray"].set_state(st) if "tray" in tray_holder else None,
+            on_state_change=lambda st: (
+                _set_tray_state(AgentState.LOCKED)
+                if state_store.get_active_lock() is not None
+                else _set_tray_state(st)
+            ),
             on_auth_rejected=_on_auth_rejected,
+            on_commands_received=executor.handle_commands,
         )
 
         def _reenter_credentials() -> None:
@@ -149,9 +201,14 @@ def main() -> int:
 
         collector.start()
         workers.start()
+        active_lock = state_store.get_active_lock()
+        if active_lock is not None:
+            lock_manager.show(active_lock["expires_at"], active_lock["reason"])
+            tray.set_state(AgentState.LOCKED)
         try:
             tray.run()
         finally:
+            lock_manager.hide()
             workers.stop()
             collector.stop()
         return 0

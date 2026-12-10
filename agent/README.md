@@ -9,6 +9,7 @@ Transparent, user-session Windows system tray application for authorized college
 - Displays a persistent visible system tray icon (`pystray`) and requires explicit consent on first run.
 - Protects `server_url`, `device_id`, `api_key`, `emergency_password_hash`, `bridge_port`, and `bridge_token` at rest using **Windows DPAPI** (`CryptProtectData` with current-user scope) in `%LOCALAPPDATA%\SmartCampusShield\Agent\config.dpapi`.
 - Hashes the emergency password with `hashlib.scrypt` (`N=16384`, `r=8`, `p=1`, random 16-byte salt) and verifies in constant time (`hmac.compare_digest`).
+- Soft-lock overlay is a classroom-management deterrent only; it is **not** a replacement for Windows security (`Win+L` / `Ctrl+Alt+Del` remain intact).
 
 ---
 
