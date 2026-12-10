@@ -62,7 +62,18 @@ class BaseConfig:
     SESSION_COOKIE_SECURE: bool = _as_bool(
         os.environ.get("SESSION_COOKIE_SECURE"), False
     )
+    PERMANENT_SESSION_LIFETIME_MINUTES: int = _as_int(
+        os.environ.get("SESSION_IDLE_TIMEOUT_MINUTES"), 30
+    )
     WTF_CSRF_ENABLED: bool = True
+
+    # Authentication lockout policy
+    AUTH_MAX_FAILED_ATTEMPTS: int = _as_int(
+        os.environ.get("AUTH_MAX_FAILED_ATTEMPTS"), 5
+    )
+    AUTH_LOCKOUT_MINUTES: int = _as_int(
+        os.environ.get("AUTH_LOCKOUT_MINUTES"), 15
+    )
 
     # Rate limiting defaults
     RATELIMIT_STORAGE_URI: str = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")

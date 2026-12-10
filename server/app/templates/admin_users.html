@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}User Management - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<h1>User Management</h1>
+{% if error %}
+  <p style="color: #b91c1c;">{{ error }}</p>
+{% endif %}
+{% if message %}
+  <p style="color: #15803d;">{{ message }}</p>
+{% endif %}
+
+<h2>Create User</h2>
+<form method="post" action="{{ url_for('admin_users.users_create') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+  <label>Name: <input name="name" type="text" required /></label>
+  <label>Email: <input name="email" type="email" required /></label>
+  <label>Role:
+    <select name="role">
+      {% for r in roles %}
+        <option value="{{ r }}">{{ r }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Password: <input name="password" type="password" required /></label>
+  <label><input name="must_change_password" type="checkbox" checked /> Force password change</label>
+  <button type="submit">Create</button>
+</form>
+
+<h2>Existing Users</h2>
+<table border="1" cellpadding="6" cellspacing="0">
+  <thead>
+    <tr>
+      <th>Email</th>
+      <th>Name</th>
+      <th>Role</th>
+      <th>Active</th>
+      <th>Must Change PW</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for u in users %}
+    <tr>
+      <td>{{ u.email }}</td>
+      <td>{{ u.name }}</td>
+      <td>{{ u.role }}</td>
+      <td>{{ u.is_active }}</td>
+      <td>{{ u.must_change_password }}</td>
+      <td>
+        <form method="post" action="{{ url_for('admin_users.users_update', user_id=u._id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <select name="role">
+            {% for r in roles %}
+              <option value="{{ r }}" {% if u.role == r %}selected{% endif %}>{{ r }}</option>
+            {% endfor %}
+          </select>
+          <label><input type="checkbox" name="is_active" {% if u.is_active %}checked{% endif %} /> Active</label>
+          <label><input type="checkbox" name="force_password_reset" /> Force Reset</label>
+          <button type="submit">Save</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

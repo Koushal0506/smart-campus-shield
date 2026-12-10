@@ -18,12 +18,17 @@ Stores dashboard and administrative user accounts.
 | Field | Type | Required | Notes |
 | :--- | :--- | :--- | :--- |
 | `_id` | ObjectId | Yes | Primary key |
-| `username` | string | Yes | Unique login handle |
+| `name` | string | Yes | Full display name |
+| `username` | string | No | Optional unique login handle (sparse index) |
 | `email` | string | Yes | Unique institutional email address |
 | `password_hash` | string | Yes | Argon2id hash (`argon2-cffi`) |
 | `role` | string | Yes | `super_admin`, `college_admin`, `faculty`, or `lab_admin` |
 | `assigned_labs` | array[string] | No | List of `lab_code` values for faculty/lab_admin scope |
 | `is_active` | bool | Yes | Account enabled flag |
+| `failed_login_count` | int | Yes | Consecutive failed login attempts (default `0`) |
+| `locked_until` | datetime (UTC) | No | Account lockout expiration (`null` if unlocked) |
+| `last_login_at` | datetime (UTC) | No | Last successful login timestamp |
+| `must_change_password` | bool | Yes | Forces password change on next login |
 | `created_at` | datetime (UTC) | Yes | Creation timestamp |
 | `updated_at` | datetime (UTC) | Yes | Last update timestamp |
 

@@ -27,7 +27,7 @@ def ensure_indexes(
     activity_ttl_seconds = retention_days * 86400
     created: list[str] = []
 
-    # Users: unique email and unique username for unambiguous authentication.
+    # Users: unique email for login; username is optional/sparse.
     created.append(
         target_db["users"].create_index(
             [("email", ASCENDING)],
@@ -39,6 +39,7 @@ def ensure_indexes(
         target_db["users"].create_index(
             [("username", ASCENDING)],
             unique=True,
+            sparse=True,
             name="uniq_users_username",
         )
     )

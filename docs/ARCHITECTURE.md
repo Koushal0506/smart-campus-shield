@@ -197,8 +197,8 @@ Roles:
 - **Faculty:** Views incidents and activity for assigned labs/classes and issues classroom-level interventions.
 - **Lab Administrator:** Manages lab hardware, device registration, and responds to fallback incidents in assigned labs.
 
-### Draft Command Permission Matrix
-*(Status: **draft, finalized in Phase 3 and Phase 14**)*
+### Command Permission Matrix
+*(Finalized in Phase 3; see [docs/PERMISSIONS.md](PERMISSIONS.md) for the complete RBAC matrix covering all 15 permissions.)*
 
 | Command | Super Admin | College Admin | Faculty | Lab Administrator |
 | :--- | :---: | :---: | :---: | :---: |
@@ -208,6 +208,11 @@ Roles:
 | `unlock` | Yes | Yes | Yes (during own slot) | Yes (assigned lab) |
 | `block_domain` | Yes | Yes | No | Yes (assigned lab) |
 | `unblock_domain` | Yes | Yes | No | Yes (assigned lab) |
+
+### Authentication & Web Security Architecture
+- **Web UI Session Auth vs. Agent API Keys:** The browser dashboard uses server-side Flask sessions (`HttpOnly`, `SameSite=Lax`, `Secure` in production, 30-minute idle timeout) protected by Flask-WTF CSRF tokens and Argon2id password hashing. Agents use stateless `X-Device-Id` + `X-Api-Key` headers (DPAPI-protected on Windows, hashed on the server) because agents are non-browser clients that do not hold cookies or CSRF tokens.
+- **Brute-Force & Injection Defense:** `POST /login` enforces a 10/minute IP rate limit, 5-failure 15-minute account lockout, constant-time dummy Argon2id checks for unknown emails, and strict string-only input validation to block NoSQL operator injection (`{"$ne": ...}`).
+- **Audit Trail:** All logins, failures, lockouts, logouts, password changes, user updates, and 403 permission denials are recorded in `audit_logs`.
 
 ---
 

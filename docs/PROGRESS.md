@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 2 — MongoDB and Flask Backend Foundation (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 3 — Authentication and Role-Based Access Control (`Implemented, awaiting verification`)
 - **API Contract Version:** `v2 (frozen)`
 - **Integration Status:** Not started (scheduled for Phase 23)
 - **Deployment Status:** Not deployed (local foundation only)
-- **Next Task:** Verify Phase 2 (`run.py`, `/api/health`, `flask ensure-indexes`, `pytest`), then begin **Phase 3: Authentication, Argon2id Hashing, Sessions & RBAC**.
+- **Next Task:** Verify Phase 3 (`flask create-super-admin`, login/logout, lockout, RBAC, `pytest`), then begin **Phase 4: Lab & Device Registration + Hashed Device API Key Onboarding**.
 
 ---
 
@@ -21,7 +21,7 @@
 | :--- | :--- | :--- |
 | **Phase 1** | Project Foundation, Governance Documentation and Architecture | **Implemented, awaiting verification** |
 | **Phase 2** | Server Configuration, Database Connection & Core Models | **Implemented, awaiting verification** |
-| **Phase 3** | Authentication, Argon2id Hashing, Sessions & RBAC | Pending |
+| **Phase 3** | Authentication, Argon2id Hashing, Sessions & RBAC | **Implemented, awaiting verification** |
 | **Phase 4** | Lab & Device Registration + Hashed Device API Key Onboarding | Pending |
 | **Phase 5** | Frozen Agent API Endpoints (Heartbeat, Activity, Event, Commands) | Pending |
 | **Phase 6** | Rule-Based Detection Engine & 2-Minute Continuous Activity Rule | Pending |
@@ -61,6 +61,7 @@
 - Environment template (`server/.env.example`) and Git ignore rules (`.gitignore`)
 - Flask application factory (`server/app/__init__.py`), validated config (`server/app/config.py`), extensions (`server/app/extensions.py`), structured logging (`server/app/logging_config.py`), centralized error handlers (`server/app/errors.py`), and `GET /api/health` (`server/app/routes/health.py`)
 - MongoDB connection layer (`server/app/models/db.py`) and idempotent index CLI (`server/app/models/indexes.py`)
+- Authentication, Argon2id hashing, password policy, lockout, CSRF, NoSQL-safe validators, RBAC (`server/app/security/`, `server/app/models/user.py`, `server/app/services/user_service.py`, `server/app/services/audit_service.py`, `server/app/routes/auth.py`, `server/app/routes/admin_users.py`), and `flask create-super-admin` CLI
 
 ---
 
@@ -91,3 +92,4 @@
 | :--- | :--- | :--- | :--- |
 | 2026-12-10 | Phase 1 | Created monorepo scaffold, `.gitignore`, `.env.example`, `requirements.txt` files, `README.md`, and all four governing docs (`PROJECT_RULES.md`, `ARCHITECTURE.md`, `API_CONTRACT.md`, `PROGRESS.md`). Set Phase 1 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 2 | Implemented Flask app factory, config validation, extensions, structured logging, JSON/HTML error handlers, `/api/health`, MongoDB connection layer, `ensure_indexes` + `flask ensure-indexes` CLI, `docs/DATABASE_SCHEMA.md`, and `pytest` suite. Set Phase 2 status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-10 | Phase 3 | Implemented Argon2id user model/service, password policy, login/logout/change-password with session regeneration & lockout, CSRF, NoSQL-safe validators, RBAC permissions/decorators, minimal user admin UI, `flask create-super-admin` CLI, `docs/PERMISSIONS.md`, and Phase 3 `pytest` suite. Set Phase 3 status to `Implemented, awaiting verification`. | Senior Software Architect |

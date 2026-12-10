@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}" />
+  <title>{% block title %}Smart Campus Shield AI{% endblock %}</title>
+</head>
+<body>
+  <header>
+    <strong>Smart Campus Shield AI</strong>
+    {% if g.current_user %}
+      | Signed in as {{ g.current_user.email }} ({{ g.current_user.role }})
+      | <a href="{{ url_for('auth.change_password') }}">Change Password</a>
+      {% if g.current_user.role in ['super_admin', 'college_admin'] %}
+        | <a href="{{ url_for('admin_users.users_list') }}">Manage Users</a>
+      {% endif %}
+      | <form method="post" action="{{ url_for('auth.logout') }}" style="display:inline;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit">Logout</button>
+        </form>
+    {% endif %}
+    <hr />
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
