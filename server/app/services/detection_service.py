@@ -447,15 +447,7 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
             started_at=ts,
             db=target_db,
         )
-        explanation = generate_significant_incident_explanation(
-            category=category,
-            app_name=str(sample.get("app_name") or ""),
-            window_title=str(sample.get("window_title") or ""),
-            domain=sample.get("domain"),
-            risk_score=risk_score,
-            base_explanation=str(decision.get("explanation") or ""),
-            llm_provider=llm_provider,
-        )
+        base_explanation = str(decision.get("explanation") or "")
 
         inc_doc = {
             "device_id": device_id,
@@ -471,7 +463,7 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
             "matched_rule": decision["matched_rule"],
             "source": decision["source"],
             "ml_confidence": float(decision.get("confidence", 0.0)),
-            "ai_explanation": explanation,
+            "ai_explanation": base_explanation,
             "started_at": ts,
             "last_activity_at": ts,
             "cooldown_until": ts + timedelta(minutes=cooldown_minutes),
@@ -525,7 +517,54 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
         emit_incident_notification(inc_doc)
         queue_incident_notification(inc_doc, db=target_db)
 
+        # Enrich significant incidents with optional LLM explanation asynchronously so
+        # an unavailable or slow external LLM never delays real-time detection.
+        if risk_score >= 60 and llm_provider in {"gemini", "groq"}:
+            _enqueue_llm_enrichment(
+                incident_id=inc_doc["_id"],
+                category=category,
+                app_name=str(sample.get("app_name") or ""),
+                window_title=str(sample.get("window_title") or ""),
+                domain=sample.get("domain"),
+                risk_score=risk_score,
+                base_explanation=base_explanation,
+                llm_provider=llm_provider,
+            )
+
     return created_incidents
+
+
+def _enqueue_llm_enrichment(
+    *,
+    incident_id: Any,
+    category: str,
+    app_name: str,
+    window_title: str,
+    domain: str | None,
+    risk_score: int,
+    base_explanation: str,
+    llm_provider: str,
+) -> None:
+    def _worker() -> None:
+        try:
+            enriched = generate_significant_incident_explanation(
+                category=category,
+                app_name=app_name,
+                window_title=window_title,
+                domain=domain,
+                risk_score=risk_score,
+                base_explanation=base_explanation,
+                llm_provider=llm_provider,
+            )
+            if enriched and enriched != base_explanation:
+                get_db()["incidents"].update_one(
+                    {"_id": incident_id},
+                    {"$set": {"ai_explanation": enriched, "updated_at": datetime.now(timezone.utc)}},
+                )
+        except Exception as exc:
+            _LOGGER.debug("Async LLM enrichment skipped: %s", exc)
+
+    _DETECTION_EXECUTOR.submit(_worker)
 
 
 def _run_detection_safe(samples: list[dict[str, Any]]) -> None:

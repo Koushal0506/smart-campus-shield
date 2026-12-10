@@ -58,7 +58,6 @@ DEMO_COLLECTIONS: tuple[str, ...] = (
     "audit_logs",
     "commands",
     "device_events",
-    "device_streaks",
     "devices",
     "email_logs",
     "faculty",
@@ -208,7 +207,6 @@ def _ingest_scenario_samples(
         inc_ids = [inc["_id"] for inc in created_incidents]
         _tag_demo(db, "incidents", {"_id": {"$in": inc_ids}}, batch_id)
         _tag_demo(db, "email_logs", {"incident_id": {"$in": inc_ids}}, batch_id)
-    _tag_demo(db, "device_streaks", {"device_id": device["device_id"]}, batch_id)
     return created_incidents
 
 

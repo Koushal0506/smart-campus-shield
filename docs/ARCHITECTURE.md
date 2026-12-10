@@ -21,7 +21,7 @@ This document describes the high-level architecture, data flows, deployment topo
 1. **Presentation Layer:** Jinja2 templates, Bootstrap 5 responsive UI, Chart.js visualizations, and live Flask-SocketIO dashboard updates.
 2. **Application Layer (`app/routes/`):** Flask Blueprints for web views, admin APIs, and the frozen Agent API (`/api/agent/*`).
 3. **Security Layer (`app/security/`):** Argon2id password hashing, session/CSRF protection (Flask-WTF), rate limiting (Flask-Limiter), RBAC decorators, and hashed device API key verification.
-4. **Business Logic Layer (`app/services/`):** Device registration, rule-based detection, two-minute continuous-activity evaluator, deduplication/cooldown, risk scoring, timetable OCR parsing, faculty identification, and command lifecycle management.
+4. **Business Logic Layer (`app/services/`):** Device registration, real-time rule-based and AI detection, event deduplication/cooldown, risk scoring, timetable OCR parsing, faculty identification, and command lifecycle management.
 5. **AI Layer (`app/ai/`):** Feature extraction, TF-IDF + Logistic Regression activity classifier, IsolationForest anomaly detector, and model evaluation metrics.
 6. **Data Layer (`app/models/`):** PyMongo collection wrappers, schema validation, indexes, and seed data loaders.
 7. **Communication Layer:** Flask-SocketIO real-time event emitter for dashboard alerts and device status changes.

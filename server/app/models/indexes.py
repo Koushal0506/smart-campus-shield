@@ -132,7 +132,7 @@ def ensure_indexes(
         )
     )
 
-    # Detection rules & streaks: fast lookup during activity ingest.
+    # Detection rules & event deduplication: fast lookup during real-time activity ingest.
     created.append(
         target_db["restricted_domains"].create_index(
             [("domain", ASCENDING)],
@@ -148,10 +148,9 @@ def ensure_indexes(
         )
     )
     created.append(
-        target_db["device_streaks"].create_index(
-            [("device_id", ASCENDING), ("category", ASCENDING)],
-            unique=True,
-            name="uniq_device_streaks_dev_cat",
+        target_db["incidents"].create_index(
+            [("processed_event_ids", ASCENDING)],
+            name="idx_incidents_processed_event_ids",
         )
     )
     created.append(

@@ -1,6 +1,6 @@
 # Detection Engine & Risk Scoring — Smart Campus Shield AI
 
-This document defines the deterministic rule engine, two-minute continuous-activity rule, AI classification fallback, IsolationForest anomaly check, and 0–100 risk-score formula.
+This document defines the deterministic rule engine, immediate real-time evaluation with event-ID deduplication and cooldown, AI classification fallback, IsolationForest anomaly check, and 0–100 risk-score formula.
 
 ---
 
@@ -13,15 +13,15 @@ This document defines the deterministic rule engine, two-minute continuous-activ
 
 ---
 
-## 2. Two-Minute Continuous Restricted-Activity Rule
+## 2. Immediate Real-Time Detection, Deduplication & Cooldown
 
-To avoid alerting on brief accidental clicks or redirects, restricted activity is tracked per `(device_id, category)` in `device_streaks`:
+Qualifying restricted activity is evaluated immediately as soon as samples arrive (no 120-second wait):
 
 - Incoming batches are **sorted chronologically by `timestamp`** so late or out-of-order offline-queue uploads are evaluated accurately.
-- A non-restricted sample or a gap `> gap_tolerance_seconds` (default **30 s**) resets the active streak.
-- When `accumulated_seconds >= streak_threshold_seconds` (default **120 s**):
-  - If an `open` incident or active cooldown (`cooldown_minutes`, default **10 min**) exists for `(device_id, category)`, the sample is attached to that incident (`sample_count += 1`) without creating a duplicate.
-  - Otherwise, **one** new incident is created with `assignment_source = "unassigned"` (faculty attribution is wired in Phase 11).
+- **Event-ID Deduplication:** Each sample carries a deterministic `idempotency_key` (`device_id + timestamp + app_name`); already-processed `event_id`s in `incidents.processed_event_ids` are ignored.
+- **Cooldown & Ongoing Activity Grouping:** If an `open` incident or active cooldown (`cooldown_minutes`, default **10 min**) exists for `(device_id, category)`, the sample attaches to that incident (`sample_count += 1`) without creating a duplicate.
+- Otherwise, **one** new incident is created immediately with timetable-based faculty attribution (`faculty -> lab_admin -> unassigned`).
+- Optional external LLM explanations (`gemini`/`groq`) run asynchronously so external API latency never delays detection.
 
 ---
 

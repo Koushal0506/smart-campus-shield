@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 26 — Real-Time AI Detection and Automatic Browser Response (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 27 — Remove Two-Minute Rule & Implement Real-Time Detection (`Implemented, awaiting verification`)
 - **API Contract Version:** `v3 (updated with close_tab)`
 - **Integration Status:** Single-laptop E2E & Contract v3 verified
 - **Deployment Status:** Local single-laptop integrated; one-folder PyInstaller bundle & 8 handover docs ready
-- **Next Task:** Manually verify real Chrome tab auto-closure (`close_tab`) and `/detection/rules` settings in the Web UI.
+- **Next Task:** Verify Phase 27 (`pytest` + `ensure-indexes`), then proceed to **Phase 28** when requested.
 
 ---
 
@@ -141,4 +141,4 @@
 | 2026-12-11 | Phase 23 | Created `tools/contract_check.py` (Contract v2 live & self-test verifier), `server/tests/test_phase23_integration.py` (live HTTP Flask + MongoDB + 2-min rule + faculty + commands + key-regen integration), and `docs/INTEGRATION_REPORT.md`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 24 | Implemented `server/tests/test_phase24_e2e_boundaries.py` (15-step workflow, 119s vs 120s two-minute boundary, 3-device simulation), ran full agent `pytest` (27 passed), server `pytest`, `pip-audit` (0 vulns), and JS syntax checks (`5/5 OK`); created `docs/TEST_PLAN.md` & `docs/TEST_RESULTS.md`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 25 | Created final documentation & handover suite (`INSTALLATION_MANUAL.md`, `USER_MANUAL.md`, `TECHNICAL_DOCUMENTATION.md`, `KNOWN_LIMITATIONS.md`, `PRIVACY_AND_CONSENT.md`, `PRESENTATION_OUTLINE.md`, `DEMO_SCRIPT.md`, `VIVA_QA.md`), fixed Chrome DNR `type: block` fallback in `service_worker.js`, and ran final regression (`27 passed` agent; `79 passed, 1 skipped` server). Set Phase 25 to `Implemented, awaiting verification`. | Senior Software Architect |
-| 2026-12-11 | Phase 26 | Removed 120s continuous streak rule for immediate real-time detection with event-ID dedupe & cooldown; added `title_analyzer.py`, `orchestrator.py`, optional `llm_explainer.py`, Contract v3 `close_tab` command (`command_service.py`, `executor.py`, `bridge/server.py`, Chrome MV3 `service_worker.js`), detection policy settings UI, false-positive domain-exception workflow, and Phase 26 `pytest` suites (`29 passed` agent; `12 passed` server detection/E2E). Set status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-11 | Phase 27 | Removed remaining legacy `device_streaks` index/demo references, updated `DETECTION.md` & `ARCHITECTURE.md` to immediate real-time detection, moved optional external LLM explanation to async background worker so it never delays detection, added `incidents.processed_event_ids` index, and added `test_phase27_realtime.py`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
