@@ -232,7 +232,7 @@ class GeminiProvider:
             f"app={ctx.get('app_name', 'unknown')}, domain={ctx.get('domain', 'none')}, "
             f"title={ctx.get('window_title', '')}, risk_score={ctx.get('risk_score', 0)}/100."
         )
-        return self.generate_text(prompt, max_output_tokens=160)
+        return self.generate_text(prompt, max_output_tokens=450)
 
     def summarize_security_report(self, payload: dict[str, Any]) -> str | None:
         ctx = sanitize_gemini_context(payload)

@@ -96,7 +96,7 @@ class BaseConfig:
 
     # Optional Groq AI provider
     GROQ_API_KEY: str = os.environ.get("GROQ_API_KEY", "")
-    GROQ_MODEL: str = os.environ.get("GROQ_MODEL", "llama-3.1-8b-instant")
+    GROQ_MODEL: str = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
     GROQ_TIMEOUT_SECONDS: int = _as_int(os.environ.get("GROQ_TIMEOUT_SECONDS"), 10)
     OCR_TIMEOUT_SECONDS: int = _as_int(os.environ.get("OCR_TIMEOUT_SECONDS"), 60)
     TESSERACT_CMD: str = os.environ.get("TESSERACT_CMD", "")

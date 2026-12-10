@@ -17,7 +17,7 @@ from app.ai.gemini_provider import sanitize_gemini_context, validate_gemini_resp
 
 _LOGGER = logging.getLogger("scs.ai.groq")
 
-DEFAULT_GROQ_MODEL = "llama-3.1-8b-instant"
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
 DEFAULT_GROQ_TIMEOUT_SECONDS = 10.0
 GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
 
@@ -121,7 +121,7 @@ class GroqProvider:
             f"app={ctx.get('app_name', 'unknown')}, domain={ctx.get('domain', 'none')}, "
             f"title={ctx.get('window_title', '')}, risk_score={ctx.get('risk_score', 0)}/100."
         )
-        return self.generate_text(prompt, max_output_tokens=160)
+        return self.generate_text(prompt, max_output_tokens=450)
 
     def summarize_security_report(self, payload: dict[str, Any]) -> str | None:
         ctx = sanitize_gemini_context(payload)
