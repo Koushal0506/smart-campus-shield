@@ -9,6 +9,7 @@ from app.security.validators import ValidationError
 from app.services.audit_service import log_event
 from app.services.report_service import (
     REPORT_TYPES,
+    attach_ai_report_summary,
     build_report_pdf,
     generate_report_data,
     stream_report_csv,
@@ -34,6 +35,8 @@ def reports_index():
             start_date=start_date,
             end_date=end_date,
         )
+        if request.args.get("ai", "1") != "0":
+            attach_ai_report_summary(report)
     except ValidationError as exc:
         error = str(exc)
         rtype = "weekly"
@@ -63,6 +66,8 @@ def reports_export_csv():
             start_date=start_date,
             end_date=end_date,
         )
+        if request.args.get("ai", "1") != "0":
+            attach_ai_report_summary(report)
     except ValidationError as exc:
         return render_template("error.html", status_code=400, message=str(exc)), 400
 
@@ -96,6 +101,8 @@ def reports_export_pdf():
             start_date=start_date,
             end_date=end_date,
         )
+        if request.args.get("ai", "1") != "0":
+            attach_ai_report_summary(report)
     except ValidationError as exc:
         return render_template("error.html", status_code=400, message=str(exc)), 400
 

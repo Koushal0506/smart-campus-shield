@@ -31,6 +31,20 @@
     <strong>Notice:</strong> Contains demo data (development/presentation records only).
   </div>
 {% endif %}
+{% if report.ai %}
+<div class="scs-card p-3 mb-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-1">
+    <h2 class="h6 fw-bold mb-0">AI Security Summary &amp; Recommendations</h2>
+    <div class="small text-muted">
+      Provider: <code>{{ report.ai.provider }}</code> &middot;
+      Status: <span class="badge {% if report.ai.status == 'generated' %}text-bg-success{% else %}text-bg-warning{% endif %}">{{ report.ai.status }}</span> &middot;
+      Generated: {{ report.ai.generated_at }}
+    </div>
+  </div>
+  <p class="small mb-1">{{ report.ai.summary }}</p>
+  <p class="small text-muted mb-0"><strong>Recommendations:</strong> {{ report.ai.recommendations }}</p>
+</div>
+{% endif %}
 <div class="scs-card p-3">
   <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
     <h2 class="h6 fw-bold mb-0">{{ report.title }}</h2>

@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 35 — Build the Administrator AI Assistant (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 36 — Implement AI-Powered Report Generation (`Implemented, awaiting verification`)
 - **API Contract Version:** `v3 (updated with close_tab)`
 - **Integration Status:** Single-laptop E2E & Contract v3 verified
 - **Deployment Status:** Local single-laptop integrated; one-folder PyInstaller bundle & 8 handover docs ready
-- **Next Task:** Verify Phase 35 (`pytest` in `server/`), then proceed to **Phase 36** when requested.
+- **Next Task:** Verify Phase 36 (`pytest` in `server/`), then proceed to **Phase 37** when requested.
 
 ---
 
@@ -148,3 +148,4 @@
 | 2026-12-11 | Phase 33 | Implemented multi-AI task routing (`TASK_ROUTING_PLAN`), `immediate_security_decision` local-only route, admin-configurable `llm_provider` & `llm_fallback_provider` in `detection.py`/`detection_service.py`/`rules.html`, provider availability reporting (`get_provider_availability`), response attribution (`generated_by`, `get_routing_stats`), and fallback tests in `server/tests/test_phase33_routing.py`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 34 | Implemented AI-powered incident explanation & next-steps enrichment (`enrich_incident_ai_explanation` in `detection_service.py`), storing `ai_explanation`, `ai_next_steps`, `ai_explanation_provider`, and `ai_explanation_status` (`pending`/`generated`/`fallback`/`failed`/`not_requested`) without modifying verified detection results, updated `incidents/detail.html` to clearly separate Verified Detection from Advisory AI Suggestions, and added `server/tests/test_phase34_incident_explanations.py`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 35 | Built the authorized Administrator AI Assistant (`server/app/services/assistant_service.py`, `POST /api/admin/assistant` in `dashboard.py`, and UI widget in `dashboards/admin.html`) using fixed read-only MongoDB aggregations, strict `incidents.view_all` RBAC enforcement, zero fabricated stats on empty data, audit logging (`admin_assistant_query`), and real-DB + unauthorized-access tests in `server/tests/test_phase35_admin_assistant.py`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-11 | Phase 36 | Upgraded reporting (`report_service.py`, `reports.py`, `reports/index.html`) with `category_analysis`, `lab_risk`, and `repeated_incidents` aggregations, `attach_ai_report_summary()` using backend-calculated statistics only + Gemini/Groq narrative & recommendations + local fallback, PDF integration, and DB-accuracy tests in `server/tests/test_phase36_reports.py`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |

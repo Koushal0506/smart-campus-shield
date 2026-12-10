@@ -29,6 +29,9 @@ REPORT_TYPES: tuple[tuple[str, str], ...] = (
     ("restricted_websites", "Restricted Websites"),
     ("resolved_vs_unresolved", "Resolved vs Unresolved Incidents"),
     ("faculty_notifications", "Faculty Notification Report"),
+    ("category_analysis", "Category-Wise Activity Analysis"),
+    ("lab_risk", "Lab-Wise Risk Summary"),
+    ("repeated_incidents", "Repeated Incident Summary"),
 )
 REPORT_TYPE_KEYS: frozenset[str] = frozenset(k for k, _ in REPORT_TYPES)
 
@@ -202,6 +205,85 @@ def generate_report_data(
                     em.get("error_summary") or "",
                 ]
             )
+    elif rtype == "category_analysis":
+        headers = ["Category", "Incidents", "Avg Risk", "Max Risk"]
+        pipeline = [
+            {"$match": base_match},
+            {
+                "$group": {
+                    "_id": {"$ifNull": ["$category", "unknown"]},
+                    "count": {"$sum": 1},
+                    "avg_risk": {"$avg": {"$ifNull": ["$risk_score", 0]}},
+                    "max_risk": {"$max": {"$ifNull": ["$risk_score", 0]}},
+                }
+            },
+            {"$sort": {"count": -1, "_id": 1}},
+        ]
+        for row_doc in target_db["incidents"].aggregate(pipeline):
+            rows.append(
+                [
+                    row_doc["_id"],
+                    int(row_doc["count"]),
+                    round(float(row_doc.get("avg_risk") or 0.0), 1),
+                    int(row_doc.get("max_risk") or 0),
+                ]
+            )
+    elif rtype == "lab_risk":
+        headers = ["Lab", "Incidents", "Avg Risk", "High-Risk Count", "Open/Ack"]
+        pipeline = [
+            {"$match": base_match},
+            {
+                "$group": {
+                    "_id": {"$ifNull": ["$lab_code", "UNASSIGNED"]},
+                    "count": {"$sum": 1},
+                    "avg_risk": {"$avg": {"$ifNull": ["$risk_score", 0]}},
+                    "high_risk": {"$sum": {"$cond": [{"$gte": ["$risk_score", 70]}, 1, 0]}},
+                    "active": {"$sum": {"$cond": [{"$in": ["$status", ["open", "acknowledged"]]}, 1, 0]}},
+                }
+            },
+            {"$sort": {"avg_risk": -1, "count": -1}},
+        ]
+        for row_doc in target_db["incidents"].aggregate(pipeline):
+            rows.append(
+                [
+                    row_doc["_id"],
+                    int(row_doc["count"]),
+                    round(float(row_doc.get("avg_risk") or 0.0), 1),
+                    int(row_doc.get("high_risk") or 0),
+                    int(row_doc.get("active") or 0),
+                ]
+            )
+    elif rtype == "repeated_incidents":
+        headers = ["Device ID", "Lab", "Incidents", "Latest Risk", "Categories"]
+        pipeline = [
+            {"$match": base_match},
+            {
+                "$group": {
+                    "_id": {"$ifNull": ["$device_id", "UNKNOWN"]},
+                    "lab": {"$first": {"$ifNull": ["$lab_code", ""]}},
+                    "count": {"$sum": 1},
+                    "max_risk": {"$max": {"$ifNull": ["$risk_score", 0]}},
+                    "categories": {"$addToSet": {"$ifNull": ["$category", "unknown"]}},
+                }
+            },
+            {"$match": {"count": {"$gte": 2}}},
+            {"$sort": {"count": -1, "max_risk": -1}},
+        ]
+        for row_doc in target_db["incidents"].aggregate(pipeline):
+            rows.append(
+                [
+                    row_doc["_id"],
+                    row_doc.get("lab") or "",
+                    int(row_doc["count"]),
+                    int(row_doc.get("max_risk") or 0),
+                    ", ".join(sorted(str(c) for c in (row_doc.get("categories") or []))),
+                ]
+            )
+
+    summary["resolved_incidents"] = target_db["incidents"].count_documents(
+        {"$and": [base_match, {"status": {"$in": ["resolved", "false_positive"]}}]}
+    )
+    summary["unresolved_incidents"] = max(0, int(summary["total_incidents"]) - int(summary["resolved_incidents"]))
 
     summary["row_count"] = len(rows)
     if rtype == "faculty_notifications":
@@ -219,6 +301,78 @@ def generate_report_data(
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
         "generated_by": user.get("email", "unknown"),
     }
+
+
+def attach_ai_report_summary(
+    report: dict[str, Any],
+    *,
+    orchestrator: Any | None = None,
+    llm_provider: str | None = None,
+) -> dict[str, Any]:
+    """Attach AI-generated narrative & recommendations using ONLY backend-calculated statistics."""
+    summary = report.get("summary") or {}
+    total = int(summary.get("total_incidents", 0) or 0)
+    resolved = int(summary.get("resolved_incidents", 0) or 0)
+    unresolved = int(summary.get("unresolved_incidents", 0) or 0)
+    row_count = int(summary.get("row_count", 0) or 0)
+    local_summary = (
+        f"{report.get('title', 'Security Report')}: {total} incident(s) recorded "
+        f"({resolved} resolved, {unresolved} unresolved) across {row_count} report row(s) "
+        f"between {summary.get('window_start', 'N/A')} and {summary.get('window_end', 'N/A')}."
+    )
+    local_rec = (
+        "Review unresolved high-risk incidents, verify restricted-domain rules and Chrome extension "
+        "sync on devices with repeated alerts, and confirm timetable faculty coverage."
+    )
+
+    try:
+        from app.ai.orchestrator import get_ai_orchestrator
+
+        orch = orchestrator if orchestrator is not None else get_ai_orchestrator()
+        payload: dict[str, Any] = {
+            "title": str(report.get("title") or "Security Report"),
+            "report_type": str(report.get("report_type") or "weekly"),
+            "summary": {
+                "row_count": row_count,
+                "total_incidents": total,
+                "resolved_incidents": resolved,
+                "unresolved_incidents": unresolved,
+                "window_start": summary.get("window_start", "N/A"),
+                "window_end": summary.get("window_end", "N/A"),
+            },
+            "category": str(report.get("report_type") or "security"),
+            "risk_score": 70 if unresolved > 0 else 25,
+        }
+        if llm_provider:
+            payload["llm_provider"] = llm_provider
+
+        sum_res = orch.dispatch("summarize_report", payload, use_cache=False)
+        rec_res = orch.dispatch("admin_recommendations", payload, use_cache=False)
+        used_provider = str(sum_res.get("provider") or "local_summary")
+        is_external = used_provider in {"gemini", "groq"}
+
+        ai_block = {
+            "summary": str(sum_res.get("summary_text") or local_summary) if is_external else local_summary,
+            "recommendations": (
+                str(rec_res.get("recommendations") or local_rec)
+                if str(rec_res.get("provider") or "") in {"gemini", "groq"}
+                else local_rec
+            ),
+            "provider": used_provider if is_external else "local_summary",
+            "status": "generated" if is_external else "fallback",
+            "generated_at": report.get("generated_at") or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+        }
+    except Exception:
+        ai_block = {
+            "summary": local_summary,
+            "recommendations": local_rec,
+            "provider": "local_summary",
+            "status": "fallback",
+            "generated_at": report.get("generated_at") or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+        }
+
+    report["ai"] = ai_block
+    return report
 
 
 def stream_report_csv(report: dict[str, Any]) -> Iterator[str]:
@@ -288,6 +442,24 @@ def build_report_pdf(report: dict[str, Any]) -> bytes:
         ),
         Spacer(1, 12),
     ]
+
+    ai_info = report.get("ai")
+    if isinstance(ai_info, dict) and ai_info.get("summary"):
+        elements.append(
+            Paragraph(
+                f"<b>AI Summary ({ai_info.get('provider', 'local_summary')} &middot; "
+                f"{ai_info.get('status', 'fallback')}):</b> {ai_info.get('summary')}",
+                styles["Normal"],
+            )
+        )
+        if ai_info.get("recommendations"):
+            elements.append(
+                Paragraph(
+                    f"<b>Recommendations:</b> {ai_info.get('recommendations')}",
+                    styles["Normal"],
+                )
+            )
+        elements.append(Spacer(1, 10))
 
     table_data = [report["headers"]] + [[str(c) for c in row] for row in report["rows"]]
     if len(table_data) == 1:
