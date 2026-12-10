@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 20 — Local Browser Bridge and Chrome Extension (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 21 — Website Blocking and Transparent Tamper Detection (`Implemented, awaiting verification`)
 - **API Contract Version:** `v2 (frozen)`
-- **Integration Status:** Local same-laptop testing ready (Phase 18–20)
+- **Integration Status:** Local same-laptop testing ready (Phases 18–21)
 - **Deployment Status:** Not deployed (local foundation only)
-- **Next Task:** Verify Phase 20 (`pytest` in `agent/`, load unpacked extension in Chrome, test `ON`/`ERR` badge & `/browser-event`), then begin **Phase 21/22 — Transparent Tamper Detection & PyInstaller Windows Packaging**.
+- **Next Task:** Verify Phase 21 (`pytest` in `agent/`, `blocked.html` redirect in Chrome, `TamperMonitor`, visible watchdog), then begin **Phase 22 — PyInstaller Windows Packaging**.
 
 ---
 
@@ -44,7 +44,7 @@
 | **Phase 19** | Offline SQLite Queue, Heartbeat & Retry/Backoff Client | **Implemented, awaiting verification** *(completed as Phase 18)* |
 | **Phase 20** | Localhost Bridge (`127.0.0.1`) & Chrome Manifest V3 Extension | **Implemented, awaiting verification** |
 | **Phase 21** | Command Executor (6 Whitelisted Commands) & Soft-Lock Overlay | **Implemented, awaiting verification** *(completed as Phase 19)* |
-| **Phase 22** | Transparent Tamper Detection & PyInstaller Windows Packaging | Pending |
+| **Phase 22** | Transparent Tamper Detection & PyInstaller Windows Packaging | **Implemented, awaiting verification** *(Tamper detection completed in Phase 21; packaging next)* |
 
 ### Integration, Hardening & Academic Delivery
 | Phase | Name | Status |
@@ -80,6 +80,7 @@
 - Server Communication & Offline Queue (`agent/src/scs_agent/network/`): Contract v2 `requests.Session` client (`5s`/`10s` timeouts, TLS verify, exponential backoff + jitter, `401` pause/re-entry, `429 Retry-After`), DPAPI-encrypted SQLite FIFO offline queue (`OfflineQueue`), separate Heartbeat/Upload/Poll worker threads, functional `Test Connection`, `tools/mock_server.py`, and Phase 18 `pytest` suite
 - Command Executor & Soft-Lock (`agent/src/scs_agent/commands/`, `warn_dialog.py`, `lock_overlay.py`): local revalidation for the 6 whitelisted commands, bounded duplicate-ID protection, protected-process denylist, multi-monitor soft-lock overlay with restart persistence/expiry & scrypt Emergency Unlock (`5`-attempt cooldown + `lock_overridden` event), local domain blocklist, and Phase 19 `pytest` suite
 - Local Browser Bridge & Chrome MV3 Extension (`agent/src/scs_agent/bridge/`, `agent/extension/`): `127.0.0.1`-only bridge with `X-Bridge-Token` constant-time auth, `Host`/`Origin` DNS-rebinding defense, URL sanitization, MV3 service worker + `declarativeNetRequest` blocklist sync + `ON`/`ERR` badge, `managed_schema.json`, `docs/EXTENSION_TESTING.md`, and Phase 20 `pytest` suite
+- Website Blocking & Transparent Tamper Detection (`agent/extension/blocked.html`, `agent/src/scs_agent/integrity/`, `agent/src/scs_agent/utils/watchdog.py`, `agent/scripts/install_task.ps1`): `requestDomains` main-frame redirect to `blocked.html`, SHA-256 integrity checks, `extension_inactive` & rate-limited `tamper_suspected` events, visible user-session watchdog respecting intentional Exit, `docs/TAMPER_LIMITATIONS.md`, and Phase 21 `pytest` suite
 
 ---
 
@@ -130,3 +131,4 @@
 | 2026-12-11 | Phase 18 | Implemented Server Communication & Offline Queue (`agent/src/scs_agent/network/`): Contract v2 `AgentApiClient` (`requests.Session`, 5s/10s timeouts, TLS verified, exponential backoff + jitter, `401` pause & tray re-entry, `429 Retry-After`), DPAPI-encrypted SQLite `OfflineQueue` (FIFO, max-size drop count, corruption recovery), Heartbeat/Upload/Command-Poll worker threads, functional `Test Connection` button, `tools/mock_server.py`, and Phase 18 `pytest` suite. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 19 | Implemented Command Executor & Soft-Lock (`agent/src/scs_agent/commands/`, `warn_dialog.py`, `lock_overlay.py`): 6-command whitelist + local revalidation (`unsupported command` for unknown), bounded duplicate `command_id` protection, protected-process denylist + user-session `psutil` termination, persistent full-screen soft-lock overlay with auto-expiry & rate-limited scrypt Emergency Unlock (`lock_overridden`), bounded local domain blocklist, and Phase 19 `pytest` suite. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 20 | Implemented Local Browser Bridge (`agent/src/scs_agent/bridge/`) bound strictly to `127.0.0.1` with constant-time `X-Bridge-Token`, `Host`/`Origin` DNS-rebinding defense, and URL sanitization; Chrome MV3 extension (`agent/extension/`) with `tabs`/`storage`/`declarativeNetRequest`/`alarms`, `managed_schema.json`, testing options, `ON`/`ERR` badge, `docs/EXTENSION_TESTING.md`, and Phase 20 `pytest` suite. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-11 | Phase 21 | Implemented Website Blocking (`requestDomains` + `main_frame` redirect to offline `blocked.html` with lookalike protection), Transparent Tamper Detection (`TamperMonitor` SHA-256 verification, `extension_inactive`, rate-limited `tamper_suspected`), visible user-session watchdog (`watchdog.py`) honoring intentional Exit & consent, reversible `SCS Agent` Task Scheduler scripts (`install_task.ps1`/`uninstall_task.ps1`), `docs/TAMPER_LIMITATIONS.md`, and Phase 21 `pytest` suite. Set status to `Implemented, awaiting verification`. | Senior Software Architect |

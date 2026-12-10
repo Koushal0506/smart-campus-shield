@@ -53,13 +53,24 @@ class BrowserContextState:
         self._domain: Optional[str] = None
         self._url: Optional[str] = None
         self._updated_mono: float = 0.0
+        self._last_contact_mono: float = 0.0
         self._stale_seconds = stale_seconds
+
+    def record_contact(self) -> None:
+        with self._lock:
+            self._last_contact_mono = time.monotonic()
+
+    def last_contact_monotonic(self) -> float:
+        with self._lock:
+            return self._last_contact_mono
 
     def update(self, domain: Optional[str], url: Optional[str]) -> None:
         with self._lock:
+            now = time.monotonic()
             self._domain = domain
             self._url = url
-            self._updated_mono = time.monotonic()
+            self._updated_mono = now
+            self._last_contact_mono = now
 
     def clear(self) -> None:
         with self._lock:
@@ -149,6 +160,7 @@ class LocalBridgeServer:
                 if not self._authenticate_and_check_origin():
                     return
                 if self.path == "/blocklist":
+                    bridge.context_state.record_contact()
                     self._send_json(
                         200,
                         {"ok": True, "domains": bridge._get_blocklist_fn()},

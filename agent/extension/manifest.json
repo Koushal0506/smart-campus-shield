@@ -25,5 +25,11 @@
   },
   "storage": {
     "managed_schema": "managed_schema.json"
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["blocked.html", "blocked.js"],
+      "matches": ["<all_urls>"]
+    }
+  ]
 }

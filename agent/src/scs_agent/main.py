@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import logging
+from pathlib import Path
 import sys
 import tkinter as tk
 from tkinter import messagebox
@@ -22,6 +22,7 @@ from scs_agent.config.store import (
     record_consent,
     save_config,
 )
+from scs_agent.integrity.monitor import TamperMonitor
 from scs_agent.network.api_client import AgentApiClient
 from scs_agent.network.offline_queue import OfflineQueue
 from scs_agent.network.workers import AgentWorkers
@@ -32,6 +33,11 @@ from scs_agent.ui.tray import AgentState, AgentTrayApp
 from scs_agent.ui.warn_dialog import show_warn_dialog
 from scs_agent.utils.logging_setup import configure_agent_logging
 from scs_agent.utils.single_instance import SingleInstanceGuard
+from scs_agent.utils.watchdog import (
+    consume_intentional_exit,
+    consume_restart_notice,
+    mark_intentional_exit,
+)
 
 
 def _notify_already_running() -> None:
@@ -198,18 +204,41 @@ def main() -> int:
                 tray_holder["tray"].warning_message = ""
             workers.resume_after_credential_update()
 
+        consume_intentional_exit(app_dir)
+        restart_notice = consume_restart_notice(app_dir)
+        if restart_notice:
+            logger.warning("Watchdog restart notice: %s", restart_notice)
+
         tray = AgentTrayApp(
             config=config,
             logs_dir=logs_dir,
             last_sample_fn=collector.get_last_sample,
             on_reenter_credentials_fn=_reenter_credentials,
-            on_exit_fn=lambda: (workers.stop(), collector.stop()),
+            on_exit_fn=lambda: (
+                mark_intentional_exit(app_dir),
+                workers.stop(),
+                collector.stop(),
+            ),
         )
+        if restart_notice:
+            tray.warning_message = restart_notice
         tray_holder["tray"] = tray
+
+        tamper_monitor = TamperMonitor(
+            emit_event_fn=lambda etype, detail: api_client.send_event(
+                event_type=etype, detail=detail
+            ),
+            root_dir=Path(__file__).resolve().parent,
+            manifest_path=app_dir / "integrity_manifest.json",
+            config_path=cfg_path,
+            bridge_last_seen_fn=browser_context.last_contact_monotonic,
+            heartbeat_last_ok_fn=lambda: workers.last_heartbeat_ok_mono,
+        )
 
         bridge_server.start()
         collector.start()
         workers.start()
+        tamper_monitor.start()
         active_lock = state_store.get_active_lock()
         if active_lock is not None:
             lock_manager.show(active_lock["expires_at"], active_lock["reason"])
@@ -217,6 +246,7 @@ def main() -> int:
         try:
             tray.run()
         finally:
+            tamper_monitor.stop()
             lock_manager.hide()
             workers.stop()
             collector.stop()

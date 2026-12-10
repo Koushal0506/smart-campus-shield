@@ -45,6 +45,7 @@ class AgentWorkers:
         self.sample_interval_seconds = 10
         self.command_poll_seconds = 5
         self.notice_text = ""
+        self.last_heartbeat_ok_mono = 0.0
 
     def _set_state(self, state: AgentState) -> None:
         if self._on_state_change is not None:
@@ -79,6 +80,8 @@ class AgentWorkers:
             )
             if resp.ok:
                 attempt = 0
+                import time as _time
+                self.last_heartbeat_ok_mono = _time.monotonic()
                 self._set_state(AgentState.CONNECTED)
                 settings = resp.data.get("settings") or {}
                 with self._settings_lock:

@@ -3,6 +3,15 @@
 // Never reads page content, cookies, forms, passwords, or browser history.
 
 const ALARM_NAME = "scs_bridge_health";
+let lastBlocklistSyncMs = 0;
+
+async function maybeQuickSyncBlocklist() {
+  const now = Date.now();
+  if (now - lastBlocklistSyncMs >= 5000) {
+    lastBlocklistSyncMs = now;
+    await syncBlocklistAndHealth();
+  }
+}
 
 async function getBridgeConfig() {
   let managed = {};
@@ -98,20 +107,41 @@ async function syncBlocklistAndHealth() {
       return;
     }
     const data = await resp.json();
-    const domains = Array.isArray(data.domains) ? data.domains : [];
+    const rawDomains = Array.isArray(data.domains) ? data.domains : [];
+    const maxRules = Math.min(500, chrome.declarativeNetRequest.MAX_NUMBER_OF_DYNAMIC_RULES || 500);
+    const uniqueDomains = [...new Set(
+      rawDomains.map((d) => String(d || "").trim().toLowerCase()).filter(Boolean)
+    )].sort().slice(0, maxRules);
+
     const existing = await chrome.declarativeNetRequest.getDynamicRules();
-    const removeRuleIds = existing.map((r) => r.id);
-    const addRules = domains.slice(0, 500).map((dom, idx) => ({
-      id: idx + 1,
-      priority: 1,
-      action: { type: "block" },
-      condition: {
-        urlFilter: `||${dom}^`,
-        resourceTypes: ["main_frame", "sub_frame"]
-      }
-    }));
-    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules });
-    await setBadgeStatus(true, `Connected (${domains.length} blocked domain(s))`);
+    const existingDomains = existing
+      .map((r) => (r.condition && Array.isArray(r.condition.requestDomains) ? r.condition.requestDomains[0] : ""))
+      .filter(Boolean)
+      .sort();
+
+    // Idempotent update: skip updateDynamicRules if the exact domain set already matches.
+    const unchanged =
+      existingDomains.length === uniqueDomains.length &&
+      existingDomains.every((d, i) => d === uniqueDomains[i]);
+
+    if (!unchanged) {
+      const removeRuleIds = existing.map((r) => r.id);
+      const addRules = uniqueDomains.map((dom, idx) => ({
+        id: idx + 1,
+        priority: 1,
+        action: {
+          type: "redirect",
+          redirect: { extensionPath: `/blocked.html?domain=${encodeURIComponent(dom)}` }
+        },
+        condition: {
+          // requestDomains matches exact domain + subdomains, never lookalike domains.
+          requestDomains: [dom],
+          resourceTypes: ["main_frame"]
+        }
+      }));
+      await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules });
+    }
+    await setBadgeStatus(true, `Connected (${uniqueDomains.length} blocked domain(s))`);
   } catch (_) {
     await setBadgeStatus(false, "Local agent bridge unreachable");
   }
@@ -137,6 +167,7 @@ chrome.tabs.onActivated.addListener(async (activeInfo) => {
   try {
     const tab = await chrome.tabs.get(activeInfo.tabId);
     await postBrowserEvent("tab_activated", tab.url || null);
+    await maybeQuickSyncBlocklist();
   } catch (_) {
     // Tab may have closed before inspection.
   }
