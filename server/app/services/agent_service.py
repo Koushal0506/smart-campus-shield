@@ -253,4 +253,16 @@ def record_command_result(device_id: str, command_id: str, payload: Any) -> bool
             }
         },
     )
+    if cmd.get("type") == "close_tab":
+        resp_state = "closed" if status == "done" else "failed"
+        get_db()["incidents"].update_many(
+            {"auto_command_id": command_id},
+            {
+                "$set": {
+                    "auto_response_status": resp_state,
+                    "tab_close_result": detail,
+                    "updated_at": datetime.now(timezone.utc),
+                }
+            },
+        )
     return True

@@ -552,10 +552,11 @@ def seed_demo_data(
         all_demo_incidents.extend(created)
         scenario_results.append({"scenario": f"game_150s_{idx + 1}", "expected": 1, "actual": len(created)})
 
-    # 1 game scenario of 100s -> 0 incidents (below 120s two-minute rule).
+    # 1 game scenario of 100s -> creates 1 incident immediately (no 2-minute wait).
     s_100 = _make_samples(now_utc - timedelta(minutes=10), 10, game_app, "Short Game Burst 100s", None)
     created_100 = _ingest_scenario_samples(device=devices[1], raw_samples=s_100, batch_id=batch_id, db=target_db)
-    scenario_results.append({"scenario": "game_100s_below_threshold", "expected": 0, "actual": len(created_100)})
+    all_demo_incidents.extend(created_100)
+    scenario_results.append({"scenario": "game_100s_immediate", "expected": 1, "actual": len(created_100)})
 
     # 1 social-media scenario (150s).
     s_soc = _make_samples(now_utc - timedelta(minutes=8), 15, "chrome.exe", "Social Feed", social_dom)

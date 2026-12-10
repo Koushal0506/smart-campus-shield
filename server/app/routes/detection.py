@@ -18,6 +18,7 @@ from app.services.detection_service import (
     add_restricted_domain,
     get_detection_settings,
     seed_restricted_rules,
+    update_detection_settings,
 )
 from app.services.lab_service import get_labs_for_user
 
@@ -237,3 +238,47 @@ def ai_rollback():
         outcome="success",
     )
     return redirect(url_for("detection.ai_review_index", message="Rolled back to previous model."))
+
+
+@detection_bp.post("/detection/settings")
+@permission_required("settings.manage")
+def detection_settings_save():
+    """Update real-time detection thresholds, auto-close policy, and LLM explainer settings."""
+    try:
+        conf_raw = float(request.form.get("ai_confidence_threshold", "0.65"))
+        if not (0.3 <= conf_raw <= 0.99):
+            raise ValidationError("Confidence threshold must be between 0.30 and 0.99.")
+        cooldown_raw = int(request.form.get("cooldown_minutes", "10"))
+        if not (0 <= cooldown_raw <= 120):
+            raise ValidationError("Cooldown minutes must be between 0 and 120.")
+        llm_prov = validate_choice(
+            (request.form.get("llm_provider") or "none").strip().lower(),
+            ("none", "gemini", "groq"),
+            "llm_provider",
+        )
+        selected_cats = [
+            c for c in request.form.getlist("restricted_categories") if c in RESTRICTED_CATEGORIES
+        ]
+        if not selected_cats:
+            selected_cats = list(RESTRICTED_CATEGORIES)
+    except (ValueError, ValidationError) as exc:
+        return redirect(url_for("detection.rules_index", error=str(exc)))
+
+    update_detection_settings(
+        {
+            "ai_confidence_threshold": conf_raw,
+            "cooldown_minutes": cooldown_raw,
+            "auto_close_tabs_enabled": request.form.get("auto_close_tabs_enabled") == "on",
+            "warn_before_close": request.form.get("warn_before_close") == "on",
+            "llm_provider": llm_prov,
+            "restricted_categories": selected_cats,
+        }
+    )
+    log_event(
+        actor_id=g.current_user.get("_id"),
+        action="detection_settings_updated",
+        target="detection_config",
+        ip=request.remote_addr,
+        outcome="success",
+    )
+    return redirect(url_for("detection.rules_index", message="Real-time detection settings saved."))

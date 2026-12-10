@@ -17,7 +17,23 @@
       <dl class="row small mb-2">
         <dt class="col-4 text-muted">Device / Lab</dt><dd class="col-8"><code>{{ inc.device_id }}</code> &middot; {{ inc.lab_code }} ({{ inc.branch }} {{ inc.section }})</dd>
         <dt class="col-4 text-muted">Category / Rule</dt><dd class="col-8">{{ inc.category }} &middot; <code>{{ inc.matched_rule }}</code> ({{ inc.source }})</dd>
-        <dt class="col-4 text-muted">Trigger Detail</dt><dd class="col-8">{{ inc.trigger_detail }}</dd>
+        <dt class="col-4 text-muted">App / Title / Domain</dt>
+        <dd class="col-8">
+          <code>{{ inc.app_name or '-' }}</code> &middot; {{ inc.window_title or '-' }}
+          {% if inc.domain %} &middot; <code>{{ inc.domain }}</code>{% endif %}
+        </dd>
+        <dt class="col-4 text-muted">ML Confidence</dt><dd class="col-8">{{ "%.2f"|format(inc.ml_confidence or 0.0) }}</dd>
+        <dt class="col-4 text-muted">Detection Explanation</dt><dd class="col-8">{{ inc.ai_explanation or inc.trigger_detail }}</dd>
+        <dt class="col-4 text-muted">Auto Tab Response</dt>
+        <dd class="col-8">
+          <code>{{ inc.auto_response_status or 'not_triggered' }}</code>
+          {% if inc.auto_response_status in ['failed', 'failed_to_queue'] %}
+            <span class="badge text-bg-danger ms-1">Response Failed</span>
+          {% elif inc.auto_response_status == 'closed' %}
+            <span class="badge text-bg-success ms-1">Tab Closed</span>
+          {% endif %}
+          {% if inc.tab_close_result %}<div class="small text-muted">{{ inc.tab_close_result }}</div>{% endif %}
+        </dd>
         <dt class="col-4 text-muted">Risk Score</dt><dd class="col-8">{{ status_badge(inc.risk_score|string + " / 100 (" + inc.severity + ")", inc.severity) }}</dd>
         <dt class="col-4 text-muted">Status</dt><dd class="col-8"><code>{{ inc.status }}</code></dd>
         <dt class="col-4 text-muted">Assigned To</dt><dd class="col-8">{{ inc.assigned_to_name or inc.assignment_source }} ({{ inc.assignment_reason }})</dd>
@@ -48,6 +64,11 @@
 
       {% if is_admin %}
       <hr />
+      <form method="post" action="{{ url_for('incidents.incident_false_positive_exception', incident_id=inc._id) }}" class="mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="resolution_notes" value="Approved educational/safe exception by administrator." />
+        <button type="submit" class="btn btn-outline-warning btn-sm">False Positive + Whitelist Domain &amp; Train Safe</button>
+      </form>
       <h3 class="h6 fw-bold mb-2">Admin Reassignment</h3>
       <form method="post" action="{{ url_for('incidents.incident_reassign', incident_id=inc._id) }}" class="row g-2">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />

@@ -106,6 +106,43 @@ class LocalBridgeServer:
         self._get_blocklist_fn = get_blocklist_fn
         self._httpd: Optional[ThreadingHTTPServer] = None
         self._thread: Optional[threading.Thread] = None
+        self._tab_lock = threading.Lock()
+        self._pending_tab_actions: dict[str, dict[str, Any]] = {}
+        self._tab_events: dict[str, threading.Event] = {}
+        self._tab_results: dict[str, tuple[str, str]] = {}
+
+    def request_tab_close(
+        self,
+        command_id: str,
+        params: dict[str, Any],
+        *,
+        timeout_seconds: float = 8.0,
+    ) -> tuple[str, str]:
+        """Queue a close_tab action for the Chrome extension and wait for real confirmation."""
+        if self._httpd is None:
+            return "failed", "Local browser bridge is not running."
+        ev = threading.Event()
+        action = {
+            "command_id": command_id,
+            "domain": params["domain"],
+            "tab_id": params.get("tab_id"),
+            "warn_before_close": bool(params.get("warn_before_close", True)),
+            "reason": str(params.get("reason") or "Restricted policy"),
+        }
+        with self._tab_lock:
+            self._pending_tab_actions[command_id] = action
+            self._tab_events[command_id] = ev
+            self._tab_results.pop(command_id, None)
+
+        signaled = ev.wait(timeout=timeout_seconds)
+        with self._tab_lock:
+            self._pending_tab_actions.pop(command_id, None)
+            self._tab_events.pop(command_id, None)
+            res = self._tab_results.pop(command_id, None)
+
+        if signaled and res is not None:
+            return res
+        return "failed", "Chrome extension unavailable or did not confirm tab closure."
 
     def update_token(self, new_token: str) -> None:
         self._token = str(new_token)
@@ -165,13 +202,20 @@ class LocalBridgeServer:
                         200,
                         {"ok": True, "domains": bridge._get_blocklist_fn()},
                     )
+                elif self.path == "/tab-actions":
+                    bridge.context_state.record_contact()
+                    with bridge._tab_lock:
+                        actions = list(bridge._pending_tab_actions.values())
+                    self._send_json(200, {"ok": True, "actions": actions})
                 else:
                     self._send_json(404, {"ok": False, "error": "Not found."})
 
             def do_POST(self) -> None:
                 if not self._authenticate_and_check_origin():
                     return
-                if self.path != "/browser-event":
+                if self.path not in {"/browser-event"} and not (
+                    self.path.startswith("/tab-actions/") and self.path.endswith("/result")
+                ):
                     self._send_json(404, {"ok": False, "error": "Not found."})
                     return
 
@@ -197,6 +241,21 @@ class LocalBridgeServer:
                     return
                 if not isinstance(data, dict):
                     self._send_json(400, {"ok": False, "error": "JSON body must be an object."})
+                    return
+
+                if self.path.startswith("/tab-actions/") and self.path.endswith("/result"):
+                    cmd_id = self.path[len("/tab-actions/") : -len("/result")].strip("/")
+                    status = data.get("status")
+                    detail = data.get("detail")
+                    if status not in {"done", "failed"} or not isinstance(detail, str) or not detail.strip():
+                        self._send_json(400, {"ok": False, "error": "Invalid tab-action result payload."})
+                        return
+                    with bridge._tab_lock:
+                        bridge._tab_results[cmd_id] = (status, detail.strip()[:500])
+                        ev = bridge._tab_events.get(cmd_id)
+                        if ev is not None:
+                            ev.set()
+                    self._send_json(200, {"ok": True})
                     return
 
                 event_type = data.get("event_type")

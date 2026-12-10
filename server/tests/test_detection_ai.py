@@ -34,29 +34,27 @@ def _sample(ts: datetime, app: str = "valorant.exe", title: str = "Match", domai
 
 
 def test_two_minute_rule_thresholds_gap_and_cooldown(db_or_skip):
-    """150s continuous game -> 1 incident; 100s -> 0; >30s gap resets; cooldown suppresses duplicates."""
+    """Immediate detection creates 1 incident on first hit; event_id dedupe and cooldown suppress duplicates."""
     add_restricted_app("valorant.exe", "game", db=db_or_skip)
     t0 = datetime(2026, 12, 10, 10, 0, 0, tzinfo=timezone.utc)
 
-    # 100 seconds (10 * 10s) -> 0 incidents.
-    batch_100 = [_sample(t0 + timedelta(seconds=i * 10)) for i in range(10)]
-    inc_100 = process_activity_batch(batch_100, db=db_or_skip)
-    assert len(inc_100) == 0
+    # First qualifying sample creates 1 incident immediately (no 120s wait).
+    s0 = {**_sample(t0), "idempotency_key": "evt-001"}
+    inc_first = process_activity_batch([s0], db=db_or_skip)
+    assert len(inc_first) == 1
 
-    # Gap of 45s (> 30s) resets streak; another 50s -> still 0 incidents.
-    t_gap = t0 + timedelta(seconds=90 + 45)
-    batch_after_gap = [_sample(t_gap + timedelta(seconds=i * 10)) for i in range(5)]
-    inc_gap = process_activity_batch(batch_after_gap, db=db_or_skip)
-    assert len(inc_gap) == 0
+    # Exact duplicate event_id is ignored (sample_count stays 1).
+    assert len(process_activity_batch([s0], db=db_or_skip)) == 0
+    assert db_or_skip["incidents"].find_one({"device_id": "SCS-TEST01"})["sample_count"] == 1
 
-    # New continuous 150s (15 * 10s) -> exactly 1 incident, and further samples attach to it.
-    t_cont = t_gap + timedelta(seconds=120)
-    batch_150 = [_sample(t_cont + timedelta(seconds=i * 10)) for i in range(15)]
-    inc_150 = process_activity_batch(batch_150, db=db_or_skip)
-    assert len(inc_150) == 1
+    # Additional samples within cooldown attach to the existing open incident.
+    batch_more = [
+        {**_sample(t0 + timedelta(seconds=(i + 1) * 10)), "idempotency_key": f"evt-{i + 2}"}
+        for i in range(4)
+    ]
+    assert len(process_activity_batch(batch_more, db=db_or_skip)) == 0
     assert db_or_skip["incidents"].count_documents({"device_id": "SCS-TEST01"}) == 1
-    stored_inc = db_or_skip["incidents"].find_one({"device_id": "SCS-TEST01"})
-    assert stored_inc["sample_count"] == 4  # 12th sample creates (count=1), 13th/14th/15th attach.
+    assert db_or_skip["incidents"].find_one({"device_id": "SCS-TEST01"})["sample_count"] == 5
 
 
 def test_out_of_order_batch_and_whitelist_behavior(db_or_skip):
@@ -88,7 +86,7 @@ def test_rules_always_run_before_ai(db_or_skip, monkeypatch):
         called["ai"] = True
         return {"model_available": True, "label": "safe", "confidence": 0.99, "needs_review": False}
 
-    monkeypatch.setattr("app.services.detection_service.predict_sample", _fail_if_called)
+    monkeypatch.setattr("app.ai.title_analyzer.predict_sample", _fail_if_called)
     t0 = datetime(2026, 12, 10, 12, 0, 0, tzinfo=timezone.utc)
     res = evaluate_sample(_sample(t0, app="steam.exe"), db=db_or_skip, cfg=get_detection_settings(db_or_skip))
     assert res["restricted"] is True

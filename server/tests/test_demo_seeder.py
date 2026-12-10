@@ -87,7 +87,7 @@ def _run_demo_seed_e2e(client, db_or_skip, tmp_path):
     assert sc_map["game_150s_1"]["actual"] == 1
     assert sc_map["game_150s_2"]["actual"] == 1
     assert sc_map["game_150s_3"]["actual"] == 1
-    assert sc_map["game_100s_below_threshold"]["actual"] == 0
+    assert sc_map["game_100s_immediate"]["actual"] == 1
     assert sc_map["social_150s"]["actual"] == 1
     assert sc_map["off_hours_150s"]["actual"] == 1
     assert sc_map["proxy_vpn_150s"]["actual"] == 1

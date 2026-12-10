@@ -24,6 +24,7 @@ ALL_PERMISSIONS: frozenset[str] = frozenset(
         "commands.unlock",
         "commands.block_domain",
         "commands.unblock_domain",
+        "commands.close_tab",
         "audit.view",
         "settings.manage",
     }
@@ -45,6 +46,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "commands.unlock",
             "commands.block_domain",
             "commands.unblock_domain",
+            "commands.close_tab",
             "audit.view",
         }
     ),
@@ -72,6 +74,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "commands.unlock",
             "commands.block_domain",
             "commands.unblock_domain",
+            "commands.close_tab",
         }
     ),
 }

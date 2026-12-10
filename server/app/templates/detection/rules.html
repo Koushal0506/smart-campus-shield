@@ -89,4 +89,49 @@
     </div>
   </div>
 </div>
+
+<div class="scs-card p-3 mt-3">
+  <h2 class="h6 fw-bold mb-2">Real-Time AI Detection &amp; Auto-Response Policy</h2>
+  <form method="post" action="{{ url_for('detection.detection_settings_save') }}" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="col-6 col-md-2">
+      <label for="cfg-conf" class="form-label small">AI Confidence</label>
+      <input id="cfg-conf" name="ai_confidence_threshold" type="number" step="0.05" min="0.30" max="0.99" value="{{ cfg.ai_confidence_threshold }}" class="form-control form-control-sm" />
+    </div>
+    <div class="col-6 col-md-2">
+      <label for="cfg-cd" class="form-label small">Cooldown (min)</label>
+      <input id="cfg-cd" name="cooldown_minutes" type="number" min="0" max="120" value="{{ cfg.cooldown_minutes }}" class="form-control form-control-sm" />
+    </div>
+    <div class="col-12 col-md-2">
+      <label for="cfg-llm" class="form-label small">LLM Explainer</label>
+      <select id="cfg-llm" name="llm_provider" class="form-select form-select-sm">
+        {% for p in ('none', 'gemini', 'groq') %}
+          <option value="{{ p }}" {% if cfg.llm_provider == p %}selected{% endif %}>{{ p }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-3">
+      <div class="form-check">
+        <input id="cfg-autoclose" type="checkbox" name="auto_close_tabs_enabled" class="form-check-input" {% if cfg.auto_close_tabs_enabled %}checked{% endif %} />
+        <label for="cfg-autoclose" class="form-check-label small">Auto-Close Restricted Tabs</label>
+      </div>
+      <div class="form-check">
+        <input id="cfg-warn" type="checkbox" name="warn_before_close" class="form-check-input" {% if cfg.warn_before_close %}checked{% endif %} />
+        <label for="cfg-warn" class="form-check-label small">Show Warning Before Close</label>
+      </div>
+    </div>
+    <div class="col-12 col-md-3">
+      <button type="submit" class="btn btn-primary btn-sm w-100">Save Policy Settings</button>
+    </div>
+    <div class="col-12 mt-2">
+      <span class="small text-muted me-2">Active Restricted Categories:</span>
+      {% for cat in categories %}
+        <div class="form-check form-check-inline">
+          <input id="cat-{{ cat }}" type="checkbox" name="restricted_categories" value="{{ cat }}" class="form-check-input" {% if cat in cfg.restricted_categories %}checked{% endif %} />
+          <label for="cat-{{ cat }}" class="form-check-label small">{{ cat }}</label>
+        </div>
+      {% endfor %}
+    </div>
+  </form>
+</div>
 {% endblock %}

@@ -16,7 +16,7 @@ from scs_agent.commands.state_store import CommandStateStore
 _LOGGER = logging.getLogger("scs_agent.executor")
 
 ALLOWED_COMMANDS: frozenset[str] = frozenset(
-    {"warn", "kill_process", "lock", "unlock", "block_domain", "unblock_domain"}
+    {"warn", "kill_process", "lock", "unlock", "block_domain", "unblock_domain", "close_tab"}
 )
 
 MAX_WARN_MESSAGE_LEN = 200
@@ -70,6 +70,7 @@ class CommandExecutor:
         show_warn_fn: Callable[[str, str], None],
         show_lock_fn: Callable[[datetime, str], None],
         hide_lock_fn: Callable[[], None],
+        close_tab_fn: Optional[Callable[[str, dict[str, Any]], tuple[str, str]]] = None,
         extra_denylist: Optional[set[str]] = None,
         current_username_fn: Callable[[], str] = getpass.getuser,
         process_iter_fn: Callable[[list[str]], Any] = psutil.process_iter,
@@ -79,6 +80,7 @@ class CommandExecutor:
         self._show_warn_fn = show_warn_fn
         self._show_lock_fn = show_lock_fn
         self._hide_lock_fn = hide_lock_fn
+        self._close_tab_fn = close_tab_fn
         self._denylist = PROTECTED_PROCESSES | {
             p.strip().lower() for p in (extra_denylist or set()) if p.strip()
         }
@@ -101,11 +103,11 @@ class CommandExecutor:
                 self._report_result_fn(cmd_id, existing["status"], existing["detail"])
                 continue
 
-            status, detail = self._execute_single(cmd)
+            status, detail = self._execute_single(cmd_id, cmd)
             self.state_store.record_executed_result(cmd_id, status, detail)
             self._report_result_fn(cmd_id, status, detail)
 
-    def _execute_single(self, cmd: dict[str, Any]) -> tuple[str, str]:
+    def _execute_single(self, cmd_id: str, cmd: dict[str, Any]) -> tuple[str, str]:
         cmd_type = str(cmd.get("type") or "").strip()
         params = cmd.get("params")
         if not isinstance(params, dict):
@@ -126,6 +128,8 @@ class CommandExecutor:
             return self._exec_block_domain(params, block=True)
         if cmd_type == "unblock_domain":
             return self._exec_block_domain(params, block=False)
+        if cmd_type == "close_tab":
+            return self._exec_close_tab(cmd_id, params)
         return "failed", "unsupported command"
 
     def _exec_warn(self, params: dict[str, Any], *, sender: str) -> tuple[str, str]:
@@ -212,3 +216,29 @@ class CommandExecutor:
             return ("done" if ok else "failed"), detail
         ok, detail = self.state_store.remove_blocked_domain(clean_dom)
         return ("done" if ok else "failed"), detail
+
+    def _exec_close_tab(self, cmd_id: str, params: dict[str, Any]) -> tuple[str, str]:
+        dom = params.get("domain")
+        if not isinstance(dom, str) or not dom.strip():
+            return "failed", "close_tab requires a valid domain."
+        clean_dom = dom.strip().lower()
+        if not _DOMAIN_RE.fullmatch(clean_dom):
+            return "failed", "Invalid domain hostname for close_tab."
+        inc_id = params.get("incident_id")
+        if not isinstance(inc_id, str) or not inc_id.strip():
+            return "failed", "close_tab requires an authorized incident_id."
+        tab_id = params.get("tab_id")
+        if tab_id is not None and (isinstance(tab_id, bool) or not isinstance(tab_id, int) or tab_id < 1):
+            return "failed", "Invalid tab_id."
+        if self._close_tab_fn is None:
+            return "failed", "Browser bridge is unavailable for close_tab."
+        return self._close_tab_fn(
+            cmd_id,
+            {
+                "domain": clean_dom,
+                "incident_id": inc_id.strip(),
+                "tab_id": tab_id,
+                "warn_before_close": bool(params.get("warn_before_close", True)),
+                "reason": str(params.get("reason") or "Restricted policy")[:200],
+            },
+        )

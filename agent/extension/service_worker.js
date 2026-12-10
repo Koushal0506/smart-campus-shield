@@ -4,6 +4,8 @@
 
 const ALARM_NAME = "scs_bridge_health";
 let lastBlocklistSyncMs = 0;
+const tabDomainMap = new Map();
+const activeCloseIds = new Set();
 
 async function maybeQuickSyncBlocklist() {
   const now = Date.now();
@@ -59,7 +61,7 @@ async function setBadgeStatus(isOk, detailText) {
   });
 }
 
-async function postBrowserEvent(eventType, rawUrl) {
+async function postBrowserEvent(eventType, rawUrl, tabId = null) {
   const { port, token } = await getBridgeConfig();
   if (!token) {
     await setBadgeStatus(false, "Bridge token not configured");
@@ -67,6 +69,13 @@ async function postBrowserEvent(eventType, rawUrl) {
   }
 
   const { domain, url } = sanitizeUrl(rawUrl);
+  if (tabId !== null) {
+    if (eventType === "tab_removed") {
+      tabDomainMap.delete(tabId);
+    } else if (domain) {
+      tabDomainMap.set(tabId, domain);
+    }
+  }
   try {
     const resp = await fetch(`http://127.0.0.1:${port}/browser-event`, {
       method: "POST",
@@ -76,6 +85,7 @@ async function postBrowserEvent(eventType, rawUrl) {
       },
       body: JSON.stringify({
         event_type: eventType,
+        tab_id: tabId,
         url: url,
         domain: domain,
         timestamp: new Date().toISOString()
@@ -174,14 +184,107 @@ chrome.runtime.onStartup.addListener(() => {
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM_NAME) {
     syncBlocklistAndHealth();
+    pollTabActions();
   }
 });
+
+function domainMatches(tabDomain, targetDomain) {
+  if (!tabDomain || !targetDomain) return false;
+  return tabDomain === targetDomain || tabDomain.endsWith(`.${targetDomain}`);
+}
+
+async function reportTabActionResult(port, token, commandId, status, closedTabId, detail) {
+  try {
+    await fetch(`http://127.0.0.1:${port}/tab-actions/${encodeURIComponent(commandId)}/result`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Bridge-Token": token
+      },
+      body: JSON.stringify({ status, closed_tab_id: closedTabId, detail })
+    });
+  } catch (_) {
+    // Ignore transient bridge failure while reporting.
+  }
+}
+
+async function handleCloseTabAction(port, token, action) {
+  const cmdId = action.command_id;
+  if (!cmdId || activeCloseIds.has(cmdId)) return;
+  activeCloseIds.add(cmdId);
+  try {
+    const targetDomain = String(action.domain || "").trim().toLowerCase();
+    const allTabs = await chrome.tabs.query({});
+    const matchingTabs = allTabs.filter((t) => {
+      const { domain } = sanitizeUrl(t.url || "");
+      return domainMatches(domain, targetDomain);
+    });
+
+    let targets = matchingTabs;
+    if (action.tab_id && matchingTabs.some((t) => t.id === action.tab_id)) {
+      targets = matchingTabs.filter((t) => t.id === action.tab_id);
+    }
+
+    if (targets.length === 0) {
+      await reportTabActionResult(port, token, cmdId, "failed", null, `No matching open tab found for ${targetDomain}.`);
+      return;
+    }
+
+    const targetIds = targets.map((t) => t.id).filter((id) => typeof id === "number");
+    if (action.warn_before_close) {
+      const noticeUrl = chrome.runtime.getURL(`/blocked.html?domain=${encodeURIComponent(targetDomain)}&notice=closed`);
+      for (const tid of targetIds) {
+        try { await chrome.tabs.update(tid, { url: noticeUrl }); } catch (_) {}
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+
+    await chrome.tabs.remove(targetIds);
+    for (const tid of targetIds) {
+      tabDomainMap.delete(tid);
+    }
+    await reportTabActionResult(
+      port,
+      token,
+      cmdId,
+      "done",
+      targetIds[0] || null,
+      `Closed ${targetIds.length} matching tab(s) for ${targetDomain} by college lab policy.`
+    );
+  } catch (err) {
+    await reportTabActionResult(port, token, cmdId, "failed", null, `Tab closure error: ${err && err.message ? err.message : "unknown"}`);
+  } finally {
+    activeCloseIds.delete(cmdId);
+  }
+}
+
+async function pollTabActions() {
+  const { port, token } = await getBridgeConfig();
+  if (!token) return;
+  try {
+    const resp = await fetch(`http://127.0.0.1:${port}/tab-actions`, {
+      method: "GET",
+      headers: { "X-Bridge-Token": token }
+    });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    const actions = Array.isArray(data.actions) ? data.actions : [];
+    for (const action of actions) {
+      await handleCloseTabAction(port, token, action);
+    }
+  } catch (_) {
+    // Bridge unreachable.
+  }
+}
+
+setInterval(pollTabActions, 2000);
 
 chrome.tabs.onActivated.addListener(async (activeInfo) => {
   try {
     const tab = await chrome.tabs.get(activeInfo.tabId);
-    await postBrowserEvent("tab_activated", tab.url || null);
+    await postBrowserEvent("tab_activated", tab.url || null, activeInfo.tabId);
     await maybeQuickSyncBlocklist();
+    await pollTabActions();
   } catch (_) {
     // Tab may have closed before inspection.
   }
@@ -189,13 +292,14 @@ chrome.tabs.onActivated.addListener(async (activeInfo) => {
 
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (tab.active && (changeInfo.url || changeInfo.status === "complete")) {
-    await postBrowserEvent("tab_updated", changeInfo.url || tab.url || null);
+    await postBrowserEvent("tab_updated", changeInfo.url || tab.url || null, tabId);
     await maybeQuickSyncBlocklist();
+    await pollTabActions();
   }
 });
 
-chrome.tabs.onRemoved.addListener(async () => {
-  await postBrowserEvent("tab_removed", null);
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  await postBrowserEvent("tab_removed", null, tabId);
 });
 
 chrome.windows.onFocusChanged.addListener(async (windowId) => {
@@ -204,9 +308,10 @@ chrome.windows.onFocusChanged.addListener(async (windowId) => {
   }
   try {
     const tabs = await chrome.tabs.query({ active: true, windowId });
-    const activeUrl = tabs.length > 0 ? tabs[0].url || null : null;
-    await postBrowserEvent("window_focus", activeUrl);
+    const activeTab = tabs.length > 0 ? tabs[0] : null;
+    await postBrowserEvent("window_focus", activeTab ? activeTab.url || null : null, activeTab ? activeTab.id : null);
     await maybeQuickSyncBlocklist();
+    await pollTabActions();
   } catch (_) {
     // Ignore transient window lookup errors.
   }

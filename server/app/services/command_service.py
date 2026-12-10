@@ -24,6 +24,7 @@ ALLOWED_COMMAND_TYPES: tuple[str, ...] = (
     "unlock",
     "block_domain",
     "unblock_domain",
+    "close_tab",
 )
 
 COMMAND_STATUSES: tuple[str, ...] = (
@@ -98,6 +99,25 @@ def validate_command_params(command_type: str, raw_params: dict[str, Any] | None
         if not _DOMAIN_RE.fullmatch(dom):
             raise ValidationError("Invalid domain format (provide hostname only, e.g. example.com).")
         return {"domain": dom}
+
+    if ctype == "close_tab":
+        dom = require_string(params.get("domain"), "domain", min_len=3, max_len=253).lower()
+        if not _DOMAIN_RE.fullmatch(dom):
+            raise ValidationError("Invalid domain format for close_tab.")
+        inc_id = require_string(params.get("incident_id"), "incident_id", min_len=1, max_len=64)
+        tab_id = params.get("tab_id")
+        if tab_id is not None:
+            if isinstance(tab_id, bool) or not isinstance(tab_id, int) or tab_id < 1:
+                raise ValidationError("tab_id must be a positive integer or null.")
+        warn_before = bool(params.get("warn_before_close", True))
+        reason = require_string(params.get("reason") or "Restricted policy", "reason", min_len=1, max_len=200)
+        return {
+            "domain": dom,
+            "incident_id": inc_id,
+            "tab_id": tab_id,
+            "warn_before_close": warn_before,
+            "reason": reason,
+        }
 
     raise ValidationError("Unsupported command type.")
 

@@ -1,4 +1,4 @@
-"""Rule-based detection engine, 2-minute continuous streak tracker, and risk scoring."""
+"""Real-time rule-based and AI detection engine with immediate incident creation and cooldown."""
 
 from __future__ import annotations
 
@@ -12,7 +12,11 @@ from pymongo import ASCENDING
 from pymongo.database import Database
 
 from app.ai.anomaly import evaluate_device_anomaly
-from app.ai.classifier import build_feature_text, predict_sample
+from app.ai.classifier import build_feature_text
+from app.ai.orchestrator import (
+    generate_significant_incident_explanation,
+    orchestrate_ai_classification,
+)
 from app.models.db import get_db
 from app.routes.realtime import emit_incident_notification
 from app.security.validators import ValidationError, require_string, validate_choice
@@ -43,22 +47,37 @@ _CATEGORY_WEIGHTS: dict[str, int] = {
 
 
 def get_detection_settings(db: Database | None = None) -> dict[str, Any]:
-    """Read configurable detection thresholds from settings or return defaults."""
+    """Read configurable real-time detection and auto-response settings."""
     target_db = db if db is not None else get_db()
     defaults: dict[str, Any] = {
-        "streak_threshold_seconds": 120,
-        "gap_tolerance_seconds": 30,
         "cooldown_minutes": 10,
         "off_hours_start": 18,
         "off_hours_end": 8,
         "practical_mode_labs": [],
         "burst_unique_apps_threshold": 8,
         "ai_confidence_threshold": 0.65,
+        "restricted_categories": list(RESTRICTED_CATEGORIES),
+        "auto_close_tabs_enabled": True,
+        "warn_before_close": True,
+        "llm_provider": "none",
     }
     doc = target_db["settings"].find_one({"key": "detection_config"})
     if doc and isinstance(doc.get("value"), dict):
         defaults.update(doc["value"])
     return defaults
+
+
+def update_detection_settings(updates: dict[str, Any], db: Database | None = None) -> dict[str, Any]:
+    """Persist validated detection & auto-response settings."""
+    target_db = db if db is not None else get_db()
+    current = get_detection_settings(target_db)
+    current.update(updates)
+    target_db["settings"].update_one(
+        {"key": "detection_config"},
+        {"$set": {"key": "detection_config", "value": current, "updated_at": datetime.now(timezone.utc)}},
+        upsert=True,
+    )
+    return current
 
 
 def seed_restricted_rules(db: Database | None = None) -> dict[str, int]:
@@ -205,10 +224,10 @@ def compute_risk_score(
     score += base
     factors.append(f"Category '{category}' base severity (+{base})")
 
-    dur_bonus = min(20, int((max(accumulated_seconds, 0) / 120.0) * 10))
+    dur_bonus = min(15, int((max(accumulated_seconds, 0) / 60.0) * 5))
     if dur_bonus > 0:
         score += dur_bonus
-        factors.append(f"Continuous duration {accumulated_seconds}s (+{dur_bonus})")
+        factors.append(f"Activity interval {accumulated_seconds}s (+{dur_bonus})")
 
     rep_bonus = min(15, max(0, prior_incidents_24h) * 5)
     if rep_bonus > 0:
@@ -231,72 +250,132 @@ def compute_risk_score(
 
 
 def evaluate_sample(sample: dict[str, Any], *, db: Database, cfg: dict[str, Any]) -> dict[str, Any]:
-    """Evaluate a single sample: whitelists -> rules -> AI classifier (never AI before rules)."""
+    """Evaluate a single sample immediately: whitelists -> rules -> AI title/domain classifier."""
     if _is_whitelisted(sample, db):
-        return {"restricted": False, "source": "whitelist"}
+        return {"restricted": False, "source": "whitelist", "confidence": 1.0, "explanation": "Whitelisted for lab."}
 
+    active_categories = set(cfg.get("restricted_categories") or RESTRICTED_CATEGORIES)
     rule_hit = _match_deterministic_rule(sample, db)
     if rule_hit is not None:
         category, matched_rule = rule_hit
-        return {
-            "restricted": True,
-            "category": category,
-            "matched_rule": matched_rule,
-            "source": "rule",
-        }
+        if category in active_categories:
+            return {
+                "restricted": True,
+                "category": category,
+                "matched_rule": matched_rule,
+                "source": "rule",
+                "confidence": 1.0,
+                "explanation": f"Matched policy rule '{matched_rule}' ({category}).",
+                "needs_review": False,
+            }
 
-    # Rules did not decide this sample; fall back to AI classifier.
-    text = build_feature_text(
-        sample.get("app_name"),
-        sample.get("window_title"),
-        sample.get("domain"),
-    )
+    # Rules did not decide this sample; run AI title + domain orchestrator.
     threshold = float(cfg.get("ai_confidence_threshold", 0.65))
-    pred = predict_sample(text, confidence_threshold=threshold)
-    if not pred.get("model_available"):
-        return {"restricted": False, "source": "none"}
+    ai_res = orchestrate_ai_classification(
+        app_name=sample.get("app_name"),
+        window_title=sample.get("window_title"),
+        domain=sample.get("domain"),
+        confidence_threshold=threshold,
+    )
+    if not ai_res.get("model_available"):
+        return {"restricted": False, "source": "none", "confidence": 0.0, "explanation": ai_res["explanation"]}
 
-    if pred.get("needs_review"):
+    if ai_res.get("needs_review"):
+        text = build_feature_text(sample.get("app_name"), sample.get("window_title"), sample.get("domain"))
         db["ai_review_queue"].insert_one(
             {
                 "device_id": sample.get("device_id"),
                 "lab_code": sample.get("lab_code", ""),
+                "app_name": sample.get("app_name", ""),
+                "window_title": sample.get("window_title", ""),
+                "domain": sample.get("domain"),
                 "text": text,
-                "predicted_label": pred["label"],
-                "confidence": pred["confidence"],
+                "predicted_label": ai_res["label"],
+                "confidence": ai_res["confidence"],
+                "explanation": ai_res["explanation"],
                 "status": "needs_review",
                 "created_at": datetime.now(timezone.utc),
             }
         )
-        return {"restricted": False, "source": "needs_review"}
-
-    if pred["label"] != "safe":
         return {
-            "restricted": True,
-            "category": pred["label"],
-            "matched_rule": f"ai:{pred['label']} ({pred['confidence']:.2f})",
-            "source": "ai",
+            "restricted": False,
+            "source": "needs_review",
+            "confidence": ai_res["confidence"],
+            "explanation": ai_res["explanation"],
+            "needs_review": True,
         }
 
-    return {"restricted": False, "source": "ai_safe"}
+    label = str(ai_res["label"])
+    if label != "safe" and label in active_categories:
+        return {
+            "restricted": True,
+            "category": label,
+            "matched_rule": f"ai:{label} ({ai_res['confidence']:.2f})",
+            "source": "ai",
+            "confidence": float(ai_res["confidence"]),
+            "explanation": ai_res["explanation"],
+            "needs_review": False,
+        }
+
+    return {
+        "restricted": False,
+        "source": "ai_safe",
+        "confidence": float(ai_res["confidence"]),
+        "explanation": ai_res["explanation"],
+    }
+
+
+def _issue_auto_close_tab(
+    *,
+    device_id: str,
+    domain: str,
+    incident_id: Any,
+    category: str,
+    warn_before_close: bool,
+    db: Database,
+) -> tuple[str, str | None]:
+    """Queue constrained close_tab command via command_service and return (status, command_id)."""
+    from app.services.command_service import issue_command
+
+    system_actor = {"_id": None, "email": "auto-response@system", "role": "super_admin"}
+    try:
+        cmd = issue_command(
+            device_id=device_id,
+            command_type="close_tab",
+            raw_params={
+                "domain": domain,
+                "incident_id": str(incident_id),
+                "warn_before_close": bool(warn_before_close),
+                "reason": f"Restricted {category} policy",
+            },
+            incident_id=incident_id,
+            actor_user=system_actor,
+            ip_address="auto-response",
+            db=db,
+        )
+        return "queued", cmd["command_id"]
+    except Exception as exc:
+        _LOGGER.warning("Auto close_tab failed to queue for %s: %s", device_id, exc)
+        return "failed_to_queue", None
 
 
 def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = None) -> list[dict[str, Any]]:
-    """Process a batch of activity samples in chronological order, enforcing the 2-minute rule."""
+    """Process each activity event immediately in chronological order with event-ID dedupe & cooldown."""
     if not samples:
         return []
 
     target_db = db if db is not None else get_db()
     cfg = get_detection_settings(target_db)
-    streak_threshold = int(cfg.get("streak_threshold_seconds", 120))
-    gap_tolerance = int(cfg.get("gap_tolerance_seconds", 30))
     cooldown_minutes = int(cfg.get("cooldown_minutes", 10))
     practical_labs = set(cfg.get("practical_mode_labs") or [])
+    ai_threshold = float(cfg.get("ai_confidence_threshold", 0.65))
+    auto_close_enabled = bool(cfg.get("auto_close_tabs_enabled", True))
+    warn_before_close = bool(cfg.get("warn_before_close", True))
+    llm_provider = str(cfg.get("llm_provider", "none"))
 
     ordered = sorted(samples, key=lambda s: s["timestamp"])
     created_incidents: list[dict[str, Any]] = []
 
-    # Check IsolationForest anomaly once for the device if >= 20 samples exist.
     device_id = ordered[0]["device_id"]
     recent_docs = list(
         target_db["activity"].find({"device_id": device_id}).sort("timestamp", ASCENDING).limit(50)
@@ -313,53 +392,22 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
         if ts.tzinfo is None:
             ts = ts.replace(tzinfo=timezone.utc)
         dur = int(sample.get("interval_seconds", 10))
-        decision = evaluate_sample(sample, db=target_db, cfg=cfg)
+        event_id = str(
+            sample.get("idempotency_key")
+            or f"{device_id}|{ts.isoformat()}|{sample.get('app_name', '')}"
+        )
 
+        # Prevent duplicate processing of the exact same activity event.
+        if target_db["incidents"].find_one({"processed_event_ids": event_id}, {"_id": 1}) is not None:
+            continue
+
+        decision = evaluate_sample(sample, db=target_db, cfg=cfg)
         if not decision.get("restricted"):
-            # Any non-restricted sample breaks the active restricted streak.
-            target_db["device_streaks"].delete_many({"device_id": device_id})
             continue
 
         category = decision["category"]
-        streak = target_db["device_streaks"].find_one({"device_id": device_id, "category": category})
-        if streak is not None:
-            last_ts = streak["last_sample_time"]
-            if last_ts.tzinfo is None:
-                last_ts = last_ts.replace(tzinfo=timezone.utc)
-            gap = (ts - last_ts).total_seconds()
-            if 0 <= gap <= gap_tolerance:
-                accumulated = int(streak["accumulated_seconds"]) + dur
-                streak_start = streak["streak_start"]
-            elif gap < 0:
-                # Out-of-order late sample already covered or earlier than streak head.
-                continue
-            else:
-                accumulated = dur
-                streak_start = ts
-        else:
-            # Clear streaks for other categories when switching restricted categories.
-            target_db["device_streaks"].delete_many({"device_id": device_id, "category": {"$ne": category}})
-            accumulated = dur
-            streak_start = ts
 
-        target_db["device_streaks"].update_one(
-            {"device_id": device_id, "category": category},
-            {
-                "$set": {
-                    "device_id": device_id,
-                    "category": category,
-                    "streak_start": streak_start,
-                    "accumulated_seconds": accumulated,
-                    "last_sample_time": ts,
-                }
-            },
-            upsert=True,
-        )
-
-        if accumulated < streak_threshold:
-            continue
-
-        # Check deduplication & cooldown: attach to open/cooldown incident if present.
+        # Configurable incident cooldown prevents flooding while creating the first incident immediately.
         active_inc = target_db["incidents"].find_one(
             {
                 "device_id": device_id,
@@ -371,7 +419,11 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
         if active_inc is not None:
             target_db["incidents"].update_one(
                 {"_id": active_inc["_id"]},
-                {"$inc": {"sample_count": 1}, "$set": {"last_activity_at": ts, "updated_at": now}},
+                {
+                    "$inc": {"sample_count": 1},
+                    "$addToSet": {"processed_event_ids": event_id},
+                    "$set": {"last_activity_at": ts, "updated_at": now},
+                },
             )
             continue
 
@@ -381,7 +433,7 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
         lab_code = sample.get("lab_code", "")
         risk_score, risk_factors = compute_risk_score(
             category=category,
-            accumulated_seconds=accumulated,
+            accumulated_seconds=dur,
             prior_incidents_24h=prior_24h,
             off_hours=_is_off_hours(ts, cfg),
             practical_session=lab_code in practical_labs,
@@ -392,26 +444,45 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
         )
         assignee = resolve_incident_assignee(
             device_id=device_id,
-            started_at=streak_start,
+            started_at=ts,
             db=target_db,
         )
+        explanation = generate_significant_incident_explanation(
+            category=category,
+            app_name=str(sample.get("app_name") or ""),
+            window_title=str(sample.get("window_title") or ""),
+            domain=sample.get("domain"),
+            risk_score=risk_score,
+            base_explanation=str(decision.get("explanation") or ""),
+            llm_provider=llm_provider,
+        )
+
         inc_doc = {
             "device_id": device_id,
             "lab_code": lab_code,
             "branch": sample.get("branch", ""),
             "section": sample.get("section", ""),
+            "app_name": str(sample.get("app_name") or ""),
+            "window_title": str(sample.get("window_title") or ""),
+            "domain": sample.get("domain"),
             "category": category,
             "severity": severity,
             "trigger_detail": f"{sample.get('app_name')} | {sample.get('domain') or sample.get('window_title')}",
             "matched_rule": decision["matched_rule"],
             "source": decision["source"],
-            "started_at": streak_start,
+            "ml_confidence": float(decision.get("confidence", 0.0)),
+            "ai_explanation": explanation,
+            "started_at": ts,
             "last_activity_at": ts,
             "cooldown_until": ts + timedelta(minutes=cooldown_minutes),
             "status": "open",
             "risk_score": risk_score,
             "risk_factors": risk_factors,
             "sample_count": 1,
+            "processed_event_ids": [event_id],
+            "auto_response_status": "not_triggered",
+            "auto_command_id": None,
+            "tab_close_result": None,
             "assigned_to": assignee["assigned_to"],
             "assigned_faculty_id": assignee["assigned_faculty_id"],
             "assigned_to_name": assignee["assigned_to_name"],
@@ -424,6 +495,32 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
         }
         res = target_db["incidents"].insert_one(inc_doc)
         inc_doc["_id"] = res.inserted_id
+
+        # Trigger automatic Chrome tab closure only for qualifying domain policy / high-confidence AI hits.
+        dom = str(sample.get("domain") or "").strip().lower()
+        qualifies_auto_close = (
+            auto_close_enabled
+            and bool(dom)
+            and decision["source"] in {"rule", "ai"}
+            and not decision.get("needs_review")
+            and (decision["source"] == "rule" or float(decision.get("confidence", 0.0)) >= ai_threshold)
+        )
+        if qualifies_auto_close:
+            resp_status, auto_cmd_id = _issue_auto_close_tab(
+                device_id=device_id,
+                domain=dom,
+                incident_id=inc_doc["_id"],
+                category=category,
+                warn_before_close=warn_before_close,
+                db=target_db,
+            )
+            inc_doc["auto_response_status"] = resp_status
+            inc_doc["auto_command_id"] = auto_cmd_id
+            target_db["incidents"].update_one(
+                {"_id": inc_doc["_id"]},
+                {"$set": {"auto_response_status": resp_status, "auto_command_id": auto_cmd_id}},
+            )
+
         created_incidents.append(inc_doc)
         emit_incident_notification(inc_doc)
         queue_incident_notification(inc_doc, db=target_db)

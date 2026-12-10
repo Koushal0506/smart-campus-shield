@@ -159,6 +159,7 @@ def main() -> int:
                 lock_manager.hide(),
                 _set_tray_state(AgentState.CONNECTED),
             ),
+            close_tab_fn=bridge_server.request_tab_close,
         )
 
         def _on_auth_rejected(err: str) -> None:

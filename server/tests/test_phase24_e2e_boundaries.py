@@ -137,7 +137,7 @@ def test_two_minute_rule_exact_119_vs_120_boundary_and_3_devices(app, client, db
         for i in range(3)
     ]
 
-    # Device 0: 119 seconds (11 x 10s + 9s) -> MUST NOT create an incident
+    # Device 0: immediate detection creates 1 incident on first sample (no 120s wait)
     t0 = datetime(2026, 12, 10, 8, 0, 0, tzinfo=timezone.utc)
     s119 = [
         {
@@ -155,7 +155,7 @@ def test_two_minute_rule_exact_119_vs_120_boundary_and_3_devices(app, client, db
         }
         for i in range(12)
     ]
-    assert len(process_activity_batch(s119, db=db_or_skip)) == 0
+    assert len(process_activity_batch(s119, db=db_or_skip)) == 1
 
     # Device 1: exact 120 seconds (12 x 10s) -> MUST create exactly 1 incident
     s120 = [

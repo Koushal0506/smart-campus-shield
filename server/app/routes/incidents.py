@@ -179,6 +179,37 @@ def incident_reassign(incident_id: str):
     return redirect(url_for("incidents.incident_detail", incident_id=incident_id, message="Incident reassigned."))
 
 
+@incidents_bp.post("/incidents/<incident_id>/false-positive-exception")
+@roles_required("super_admin", "college_admin")
+def incident_false_positive_exception(incident_id: str):
+    """Mark incident false_positive, add safe training feedback, and whitelist its domain for the lab."""
+    from app.services.detection_service import add_lab_whitelist
+
+    try:
+        inc = get_incident_for_user(incident_id, g.current_user)
+        updated = transition_incident_status(
+            incident_id,
+            new_status="false_positive",
+            resolution_notes=request.form.get("resolution_notes") or "Marked false positive with lab domain exception.",
+            add_training_feedback=True,
+            actor_user=g.current_user,
+            ip_address=request.remote_addr,
+        )
+        dom = str(inc.get("domain") or "").strip().lower()
+        if dom and inc.get("lab_code"):
+            add_lab_whitelist(inc["lab_code"], "domain", dom, subject="admin-exception")
+    except (ValidationError, PermissionError) as exc:
+        return redirect(url_for("incidents.incident_detail", incident_id=incident_id, error=str(exc)))
+
+    return redirect(
+        url_for(
+            "incidents.incident_detail",
+            incident_id=str(updated["_id"]),
+            message="Marked false positive, added safe training sample, and whitelisted domain.",
+        )
+    )
+
+
 @incidents_bp.get("/api/incidents/poll")
 @login_required_custom
 @limiter.limit("60 per minute")

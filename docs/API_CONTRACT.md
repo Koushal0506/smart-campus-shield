@@ -1,6 +1,6 @@
 # API Contract — Smart Campus Shield AI
 
-**Contract Version: v2 (frozen). Changes require explicit approval by the project owner and an identical update in both laptops' copies.**
+**Contract Version: v3 (updated from v2 with explicit owner approval in Phase 26 to add constrained `close_tab` command).**
 
 This document defines the exact HTTP/JSON interface between the **Windows Agent (Laptop 2)** and the **Central Server (Laptop 1)**. The agent initiates all connections; the server never initiates connections into the college LAN.
 
@@ -231,7 +231,7 @@ Sent immediately after the agent executes (or fails to execute) a polled command
 
 *Label: **Proposed within Contract v2: to be confirmed at integration (Phase 23)**.*
 
-Arbitrary shell execution is **strictly forbidden**. Only these six command types exist:
+Arbitrary shell execution is **strictly forbidden**. Only these seven constrained command types exist:
 
 | Command `type` | `params` Schema | Description |
 | :--- | :--- | :--- |
@@ -241,6 +241,7 @@ Arbitrary shell execution is **strictly forbidden**. Only these six command type
 | `unlock` | `{}` | Dismisses an active soft-lock overlay immediately. |
 | `block_domain` | `{"domain": "<hostname>"}` | Adds domain to the local bridge blocklist enforced by the Chrome extension. |
 | `unblock_domain` | `{"domain": "<hostname>"}` | Removes domain from the local bridge blocklist. |
+| `close_tab` | `{"domain": "<hostname>", "incident_id": "<str>", "tab_id": <int\|null>, "warn_before_close": <bool>, "reason": "<str>"}` | Closes only the matching browser tab via the Chrome extension (never kills `chrome.exe`). |
 
 ---
 
@@ -249,8 +250,10 @@ Arbitrary shell execution is **strictly forbidden**. Only these six command type
 The Chrome Manifest V3 extension communicates **only** with a lightweight HTTP server embedded inside the Windows agent, bound strictly to `127.0.0.1` (loopback only; never `0.0.0.0`).
 
 - **Authentication:** Shared local token header (e.g., `X-Bridge-Token`) generated locally and configured during extension setup.
-- **`POST /browser-event`:** Extension sends active tab navigation `{timestamp, domain, url}` (with query string already stripped by the extension) to the agent collector.
-- **`GET /blocklist`:** Extension polls or fetches the current list of blocked domains (`{"domains": [...]}`) maintained by the agent from `block_domain` / `unblock_domain` commands.
+- **`POST /browser-event`:** Extension sends active tab navigation `{event_type, timestamp, domain, url, tab_id?}` (with query string already stripped by the extension) to the agent collector.
+- **`GET /blocklist`:** Extension polls or fetches the current list of blocked domains (`{"ok": true, "domains": [...]}`) maintained by the agent from `block_domain` / `unblock_domain` commands.
+- **`GET /tab-actions`:** Extension polls pending `close_tab` actions (`{"ok": true, "actions": [{command_id, domain, tab_id, warn_before_close, reason}]}`).
+- **`POST /tab-actions/<command_id>/result`:** Extension reports actual tab closure outcome (`{"status": "done"|"failed", "closed_tab_id": <int|null>, "detail": "<str>"}`) so the agent reports the true result to `POST /api/agent/commands/<command_id>/result`.
 
 ---
 
