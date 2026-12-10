@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state, status_badge %}
+{% block title %}Faculty &amp; Subjects - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 fw-bold mb-0">Faculty &amp; Subjects</h1>
+  <a href="{{ url_for('timetables.timetables_index') }}" class="btn btn-outline-secondary btn-sm">Back to Timetables</a>
+</div>
+
+{% if error %}<div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>{% endif %}
+{% if message %}<div class="alert alert-success py-2 small" role="alert">{{ message }}</div>{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-7">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-2">Add Faculty Member</h2>
+      <form method="post" action="{{ url_for('timetables.faculty_create') }}" class="row g-2 align-items-end">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="col-12 col-md-3"><label for="f-name" class="form-label small">Name</label><input id="f-name" name="name" class="form-control form-control-sm" required /></div>
+        <div class="col-12 col-md-3"><label for="f-email" class="form-label small">Email</label><input id="f-email" name="email" type="email" class="form-control form-control-sm" required /></div>
+        <div class="col-6 col-md-2"><label for="f-dept" class="form-label small">Dept</label><input id="f-dept" name="department" class="form-control form-control-sm" required /></div>
+        <div class="col-6 col-md-2"><label for="f-uid" class="form-label small">Linked User</label>
+          <select id="f-uid" name="user_id" class="form-select form-select-sm"><option value="">None</option>{% for u in faculty_users %}<option value="{{ u._id }}">{{ u.email }}</option>{% endfor %}</select>
+        </div>
+        <div class="col-12 col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100">Add</button></div>
+      </form>
+    </div>
+  </div>
+  <div class="col-12 col-lg-5">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-2">Add Subject</h2>
+      <form method="post" action="{{ url_for('timetables.subject_create') }}" class="row g-2 align-items-end">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="col-4"><label for="s-code" class="form-label small">Code</label><input id="s-code" name="code" class="form-control form-control-sm" placeholder="CS301" required /></div>
+        <div class="col-4"><label for="s-name" class="form-label small">Name</label><input id="s-name" name="name" class="form-control form-control-sm" required /></div>
+        <div class="col-4"><label for="s-type" class="form-label small">Type</label>
+          <select id="s-type" name="subject_type" class="form-select form-select-sm">{% for st in subject_types %}<option value="{{ st }}">{{ st }}</option>{% endfor %}</select>
+        </div>
+        <div class="col-12"><button type="submit" class="btn btn-primary btn-sm w-100">Add Subject</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-7">
+    <div class="scs-card p-3">
+      <h2 class="h6 fw-bold mb-2">Faculty Directory ({{ faculty_list|length }})</h2>
+      {% if faculty_list %}
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Name</th><th>Email</th><th>Dept</th><th>Status</th></tr></thead>
+        <tbody>{% for f in faculty_list %}<tr><td>{{ f.name }}</td><td>{{ f.email }}</td><td>{{ f.department }}</td>
+          <td>{{ status_badge("Active", "online") if f.is_active else status_badge("Inactive", "offline") }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}{{ empty_state("No faculty records", "Add faculty members above.") }}{% endif %}
+    </div>
+  </div>
+  <div class="col-12 col-lg-5">
+    <div class="scs-card p-3">
+      <h2 class="h6 fw-bold mb-2">Subjects ({{ subjects|length }})</h2>
+      {% if subjects %}
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Code</th><th>Name</th><th>Type</th></tr></thead>
+        <tbody>{% for s in subjects %}<tr><td><code>{{ s.code }}</code></td><td>{{ s.name }}</td><td>{{ s.subject_type }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}{{ empty_state("No subjects", "Add subjects above.") }}{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

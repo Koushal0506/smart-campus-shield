@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state, status_badge %}
+{% block title %}Timetables - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h4 fw-bold mb-0">Timetables</h1>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('timetables.faculty_and_subjects') }}" class="btn btn-outline-primary btn-sm">Faculty &amp; Subjects</a>
+    <a href="{{ url_for('timetables.exceptions_index') }}" class="btn btn-outline-secondary btn-sm">Exceptions &amp; Holidays</a>
+  </div>
+</div>
+
+{% if error %}<div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>{% endif %}
+{% if message %}<div class="alert alert-success py-2 small" role="alert">{{ message }}</div>{% endif %}
+
+<div class="scs-card p-3 mb-4">
+  <h2 class="h6 fw-bold mb-2">Create Draft Timetable</h2>
+  <form method="post" action="{{ url_for('timetables.timetables_create') }}" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="col-6 col-md-2"><label for="tt-b" class="form-label small">Branch</label>
+      <select id="tt-b" name="branch" class="form-select form-select-sm">{% for b in branches %}<option value="{{ b }}">{{ b }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-1"><label for="tt-s" class="form-label small">Section</label>
+      <select id="tt-s" name="section" class="form-select form-select-sm">{% for s in sections %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-12 col-md-3"><label for="tt-term" class="form-label small">Academic Term</label><input id="tt-term" name="academic_term" class="form-control form-control-sm" placeholder="2026-27 Sem 1" required /></div>
+    <div class="col-6 col-md-2"><label for="tt-from" class="form-label small">Effective From</label><input id="tt-from" name="effective_from" type="date" class="form-control form-control-sm" required /></div>
+    <div class="col-6 col-md-2"><label for="tt-to" class="form-label small">Effective To</label><input id="tt-to" name="effective_to" type="date" class="form-control form-control-sm" required /></div>
+    <div class="col-12 col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100">Create Draft</button></div>
+  </form>
+</div>
+
+<div class="scs-card p-3">
+  <h2 class="h6 fw-bold mb-2">All Timetables</h2>
+  {% if timetables %}
+  <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+    <thead><tr><th>Branch / Sec</th><th>Term</th><th>Effective Range</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for t in timetables %}<tr>
+      <td>{{ t.branch }} - {{ t.section }}</td><td>{{ t.academic_term }}</td><td>{{ t.effective_from }} to {{ t.effective_to }}</td>
+      <td>{% if t.status == 'approved' %}{{ status_badge("Approved", "online") }}{% elif t.status == 'archived' %}{{ status_badge("Archived", "offline") }}{% else %}{{ status_badge("Draft", "medium") }}{% endif %}</td>
+      <td><a href="{{ url_for('timetables.timetable_grid', timetable_id=t._id) }}" class="btn btn-outline-primary btn-sm">Open Grid</a></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty_state("No timetables yet", "Create a draft timetable above or add faculty and subjects first.") }}{% endif %}
+</div>
+{% endblock %}

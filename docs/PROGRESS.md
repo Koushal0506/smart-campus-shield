@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 8 — Detection Engine and AI Risk Analysis (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 9 — Faculty and Manual Timetable Management (`Implemented, awaiting verification`)
 - **API Contract Version:** `v2 (frozen)`
 - **Integration Status:** Not started (scheduled for Phase 23)
 - **Deployment Status:** Not deployed (local foundation only)
-- **Next Task:** Verify Phase 8 (`flask seed-rules`, `flask train-model`, `docs/MODEL_REPORT.md`, `/detection/rules`, `/detection/ai`, `pytest`), then begin **Phase 9** (or next scheduled phase).
+- **Next Task:** Verify Phase 9 (`/timetables`, `/timetables/faculty`, `/timetables/exceptions`, overlap validation, `pytest`), then begin **Phase 10: Timetable OCR Upload & Approval**.
 
 ---
 
@@ -27,7 +27,7 @@
 | **Phase 6** | Secure Agent API (Contract v2) and Simulator | **Implemented, awaiting verification** |
 | **Phase 7** | Activity Storage, Privacy Guard, Device Health & Retention | **Implemented, awaiting verification** |
 | **Phase 8** | Detection Engine (2-Min Rule, Risk 0–100) & AI Risk Analysis | **Implemented, awaiting verification** |
-| **Phase 9** | IsolationForest Anomaly Detection & Model Evaluation Metrics | Pending |
+| **Phase 9** | Faculty, Subjects & Manual Timetable Management | **Implemented, awaiting verification** |
 | **Phase 10** | Timetable Upload, Tesseract/PyMuPDF OCR & Admin Approval Flow | Pending |
 | **Phase 11** | Timetable-Based Faculty Identification & Fallback Logic | Pending |
 | **Phase 12** | SMTP Email Notification Service & Delivery Logging | Pending |
@@ -67,6 +67,7 @@
 - Lab & Device Registration, one-time API key display/regeneration, 30s online/offline status, RBAC lab scoping, and real dashboard device counts (`server/app/models/lab.py`, `server/app/services/lab_service.py`, `server/app/services/device_service.py`, `server/app/routes/devices.py`)
 - Activity normalization, privacy guard, idempotent bulk storage, compound/TTL indexes, device health states (`healthy`/`stale`/`tamper_suspected`/`outdated_version`), `/api/devices/<id>/*` read APIs, and `/admin/settings` retention (`server/app/services/activity_service.py`)
 - Rule engine, 2-minute continuous streak tracker, deduplication/cooldown, 0–100 risk scoring, TF-IDF + LogisticRegression classifier, IsolationForest anomaly detector, background ingest hook, and `/detection/*` admin UI (`server/app/services/detection_service.py`, `server/app/ai/`, `server/app/routes/detection.py`)
+- Faculty/Subject master CRUD, manual timetable grid, overlap prevention, exception management, and timezone-aware `get_active_entry()` lookup (`server/app/services/faculty_service.py`, `server/app/services/timetable_service.py`, `server/app/routes/timetables.py`)
 
 ---
 
@@ -103,3 +104,4 @@
 | 2026-12-10 | Phase 5 | Implemented Labs CRUD, Device registration (`SCS-...`), one-time `secrets.token_urlsafe(32)` API key display/regeneration (HMAC-SHA256/SHA-256), edit/deactivate/soft-delete, 30s online/offline status, paginated/filtered `/devices` UI, role/lab-scoped RBAC, real dashboard device counts, and Phase 5 `pytest` suite. Set Phase 5 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 7 | Finalized idempotent activity bulk storage (`ordered=False`), domain/registrable-domain normalization, strict privacy guard, `(lab_code, timestamp)` & `(domain, timestamp)` indexes, configurable 7–365d TTL retention (`/admin/settings`), device health computation + tamper clear, `/api/devices/<id>/activity|top|health` APIs, Device Detail Health & Activity UI, and Phase 7 `pytest` + `explain()` suite. Set Phase 7 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 8 | Implemented rule engine (`restricted_domains`/`apps`, lab whitelists, 2-min continuous streak + 30s gap + 10-min cooldown), 0–100 risk scoring (`docs/DETECTION.md`), 315-row `classification_seed.csv`, TF-IDF + LogisticRegression (`flask train-model` + `docs/MODEL_REPORT.md` + versioning/rollback), IsolationForest anomaly check, background ingest hook, `/detection/rules` & `/detection/ai` UI, and Phase 8 `pytest` suite. Set Phase 8 status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-10 | Phase 9 | Implemented Faculty & Subject master CRUD, Manual Timetable draft/approve/archive workflow, section/batch/faculty/lab overlap validation, Holidays/Cancellations/Substitutions exceptions, timezone-aware `get_active_entry()` (`Asia/Kolkata` fallback on Windows), `/timetables*` UI, and Phase 9 `pytest` suite. Set Phase 9 status to `Implemented, awaiting verification`. | Senior Software Architect |

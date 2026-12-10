@@ -162,6 +162,40 @@ def ensure_indexes(
         )
     )
 
+    # Faculty, subjects, timetables, entries, and exceptions.
+    created.append(
+        target_db["faculty"].create_index(
+            [("email", ASCENDING)],
+            unique=True,
+            name="uniq_faculty_email",
+        )
+    )
+    created.append(
+        target_db["subjects"].create_index(
+            [("code", ASCENDING)],
+            unique=True,
+            name="uniq_subjects_code",
+        )
+    )
+    created.append(
+        target_db["timetables"].create_index(
+            [("branch", ASCENDING), ("section", ASCENDING), ("status", ASCENDING)],
+            name="idx_timetables_branch_sec_status",
+        )
+    )
+    created.append(
+        target_db["timetable_entries"].create_index(
+            [("timetable_id", ASCENDING), ("day_of_week", ASCENDING), ("start_time", ASCENDING)],
+            name="idx_tt_entries_tt_day_start",
+        )
+    )
+    created.append(
+        target_db["timetable_exceptions"].create_index(
+            [("exception_type", ASCENDING), ("start_date", ASCENDING), ("end_date", ASCENDING)],
+            name="idx_tt_exceptions_dates",
+        )
+    )
+
     # Incidents: dashboard filtering by status and recency.
     created.append(
         target_db["incidents"].create_index(

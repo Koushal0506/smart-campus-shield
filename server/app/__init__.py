@@ -22,6 +22,7 @@ from app.routes.dashboard import dashboard_bp
 from app.routes.detection import detection_bp
 from app.routes.devices import devices_bp
 from app.routes.health import health_bp
+from app.routes.timetables import timetables_bp
 from app.security.permissions import role_has_permission
 from app.security.validators import ValidationError
 from app.services.detection_service import seed_restricted_rules
@@ -58,6 +59,7 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(devices_bp)
     app.register_blueprint(detection_bp)
+    app.register_blueprint(timetables_bp)
     app.register_blueprint(agent_bp)
     # /api/agent/* endpoints authenticate via X-Device-Id + X-Api-Key headers (not cookies).
     csrf.exempt(agent_bp)
@@ -84,7 +86,7 @@ def _register_context_processors(app: Flask) -> None:
             if role_has_permission(role, "incidents.view_all") or role_has_permission(role, "incidents.view_assigned"):
                 nav_items.append({"label": "Incidents", "url": "#", "enabled": False})
             if role_has_permission(role, "timetable.manage"):
-                nav_items.append({"label": "Timetables", "url": "#", "enabled": False})
+                nav_items.append({"label": "Timetables", "url": "/timetables", "enabled": True})
             if role_has_permission(role, "reports.view"):
                 nav_items.append({"label": "Reports", "url": "#", "enabled": False})
             if role_has_permission(role, "users.manage"):

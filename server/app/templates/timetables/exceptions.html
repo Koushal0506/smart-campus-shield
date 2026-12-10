@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state %}
+{% block title %}Timetable Exceptions - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 fw-bold mb-0">Timetable Exceptions &amp; Holidays</h1>
+  <a href="{{ url_for('timetables.timetables_index') }}" class="btn btn-outline-secondary btn-sm">Back to Timetables</a>
+</div>
+
+{% if error %}<div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>{% endif %}
+{% if message %}<div class="alert alert-success py-2 small" role="alert">{{ message }}</div>{% endif %}
+
+<div class="scs-card p-3 mb-4">
+  <h2 class="h6 fw-bold mb-2">Add Exception</h2>
+  <form method="post" action="{{ url_for('timetables.exceptions_create') }}" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="col-6 col-md-2"><label for="ex-type" class="form-label small">Type</label>
+      <select id="ex-type" name="exception_type" class="form-select form-select-sm">{% for et in exception_types %}<option value="{{ et }}">{{ et }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-2"><label for="ex-s" class="form-label small">Start Date</label><input id="ex-s" name="start_date" type="date" class="form-control form-control-sm" required /></div>
+    <div class="col-6 col-md-2"><label for="ex-e" class="form-label small">End Date</label><input id="ex-e" name="end_date" type="date" class="form-control form-control-sm" required /></div>
+    <div class="col-6 col-md-2"><label for="ex-b" class="form-label small">Branch</label>
+      <select id="ex-b" name="branch" class="form-select form-select-sm"><option value="">All</option>{% for b in branches %}<option value="{{ b }}">{{ b }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-1"><label for="ex-sec" class="form-label small">Sec</label>
+      <select id="ex-sec" name="section" class="form-select form-select-sm"><option value="">All</option>{% for s in sections %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-3"><label for="ex-sub" class="form-label small">Substitute Faculty</label>
+      <select id="ex-sub" name="substitute_faculty_id" class="form-select form-select-sm"><option value="">None</option>{% for f in faculty_list %}<option value="{{ f._id }}">{{ f.name }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-12 col-md-10"><label for="ex-rsn" class="form-label small">Reason</label><input id="ex-rsn" name="reason" class="form-control form-control-sm" /></div>
+    <div class="col-12 col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100">Save Exception</button></div>
+  </form>
+</div>
+
+<div class="scs-card p-3">
+  <h2 class="h6 fw-bold mb-2">Configured Exceptions ({{ exceptions|length }})</h2>
+  {% if exceptions %}
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th>Type</th><th>Dates</th><th>Scope</th><th>Reason</th><th></th></tr></thead>
+    <tbody>{% for ex in exceptions %}<tr>
+      <td><code>{{ ex.exception_type }}</code></td><td>{{ ex.start_date }} to {{ ex.end_date }}</td>
+      <td>{{ ex.branch or "All" }} {{ ex.section }}</td><td>{{ ex.reason }}</td>
+      <td><form method="post" action="{{ url_for('timetables.exceptions_delete', exc_id=ex._id) }}" class="m-0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" /><button class="btn btn-outline-danger btn-sm">Delete</button>
+      </form></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty_state("No exceptions configured", "Holidays, cancellations, and substitutions appear here.") }}{% endif %}
+</div>
+{% endblock %}

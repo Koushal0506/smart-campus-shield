@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state, status_badge %}
+{% block title %}Timetable Grid - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 fw-bold mb-0">{{ tt.branch }} {{ tt.section }} &mdash; {{ tt.academic_term }}</h1>
+    <div class="small text-muted">{{ tt.effective_from }} to {{ tt.effective_to }} &middot; Status: {{ tt.status }}</div>
+  </div>
+  <div class="d-flex gap-2">
+    {% if tt.status != 'approved' %}
+    <form method="post" action="{{ url_for('timetables.timetable_approve', timetable_id=tt._id) }}" class="m-0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="btn btn-success btn-sm">Approve Timetable</button>
+    </form>
+    {% endif %}
+    {% if tt.status != 'archived' %}
+    <form method="post" action="{{ url_for('timetables.timetable_archive', timetable_id=tt._id) }}" class="m-0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="btn btn-outline-secondary btn-sm">Archive</button>
+    </form>
+    {% endif %}
+    <a href="{{ url_for('timetables.timetables_index') }}" class="btn btn-outline-primary btn-sm">All Timetables</a>
+  </div>
+</div>
+
+{% if error %}<div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>{% endif %}
+{% if message %}<div class="alert alert-success py-2 small" role="alert">{{ message }}</div>{% endif %}
+
+<div class="scs-card p-3 mb-4">
+  <h2 class="h6 fw-bold mb-2">Add Weekly Entry (College Timezone)</h2>
+  <form method="post" action="{{ url_for('timetables.timetable_add_entry', timetable_id=tt._id) }}" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="col-6 col-md-2"><label for="e-day" class="form-label small">Day</label>
+      <select id="e-day" name="day_of_week" class="form-select form-select-sm">{% for d in day_names %}<option value="{{ loop.index0 }}">{{ d }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-3 col-md-1"><label for="e-s" class="form-label small">Start</label><input id="e-s" name="start_time" type="time" class="form-control form-control-sm" required /></div>
+    <div class="col-3 col-md-1"><label for="e-e" class="form-label small">End</label><input id="e-e" name="end_time" type="time" class="form-control form-control-sm" required /></div>
+    <div class="col-6 col-md-2"><label for="e-sub" class="form-label small">Subject</label>
+      <select id="e-sub" name="subject_code" class="form-select form-select-sm">{% for s in subjects %}<option value="{{ s.code }}">{{ s.code }} - {{ s.name }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-2"><label for="e-fac" class="form-label small">Faculty</label>
+      <select id="e-fac" name="faculty_id" class="form-select form-select-sm">{% for f in faculty_list %}<option value="{{ f._id }}">{{ f.name }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-4 col-md-1"><label for="e-typ" class="form-label small">Type</label>
+      <select id="e-typ" name="session_type" class="form-select form-select-sm">{% for st in session_types %}<option value="{{ st }}">{{ st }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-4 col-md-1"><label for="e-lab" class="form-label small">Lab</label>
+      <select id="e-lab" name="lab_code" class="form-select form-select-sm"><option value="">None</option>{% for l in labs %}<option value="{{ l.lab_code }}">{{ l.name }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-4 col-md-1"><label for="e-bat" class="form-label small">Batch</label><input id="e-bat" name="batch" class="form-control form-control-sm" placeholder="B1" /></div>
+    <div class="col-12 col-md-1"><button type="submit" class="btn btn-primary btn-sm w-100">Add</button></div>
+  </form>
+</div>
+
+<div class="scs-card p-3">
+  <h2 class="h6 fw-bold mb-2">Weekly Schedule Grid</h2>
+  {% if entries %}
+  <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+    <thead><tr><th>Day</th><th>Time</th><th>Subject</th><th>Faculty</th><th>Type</th><th>Lab</th><th>Batch</th><th></th></tr></thead>
+    <tbody>{% for e in entries %}<tr>
+      <td>{{ day_names[e.day_of_week] }}</td><td>{{ e.start_time }} - {{ e.end_time }}</td><td><code>{{ e.subject_code }}</code></td>
+      <td>{{ e.faculty_name }}</td><td>{{ e.session_type }}</td><td>{{ e.lab_code or "-" }}</td><td>{{ e.batch or "All" }}</td>
+      <td><form method="post" action="{{ url_for('timetables.timetable_delete_entry', timetable_id=tt._id, entry_id=e._id) }}" class="m-0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" /><button class="btn btn-outline-danger btn-sm">Remove</button>
+      </form></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty_state("No entries yet", "Add weekly slots above, then click Approve Timetable when ready.") }}{% endif %}
+</div>
+{% endblock %}
