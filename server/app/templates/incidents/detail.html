@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state, status_badge %}
+{% block title %}Incident Detail - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 fw-bold mb-0">Incident <code>{{ inc._id }}</code></h1>
+  <a href="{{ url_for('incidents.incidents_list') }}" class="btn btn-outline-secondary btn-sm">Back to Incidents</a>
+</div>
+
+{% if error %}<div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>{% endif %}
+{% if message %}<div class="alert alert-success py-2 small" role="alert">{{ message }}</div>{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-6">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-2">Summary &amp; Risk Analysis</h2>
+      <dl class="row small mb-2">
+        <dt class="col-4 text-muted">Device / Lab</dt><dd class="col-8"><code>{{ inc.device_id }}</code> &middot; {{ inc.lab_code }} ({{ inc.branch }} {{ inc.section }})</dd>
+        <dt class="col-4 text-muted">Category / Rule</dt><dd class="col-8">{{ inc.category }} &middot; <code>{{ inc.matched_rule }}</code> ({{ inc.source }})</dd>
+        <dt class="col-4 text-muted">Trigger Detail</dt><dd class="col-8">{{ inc.trigger_detail }}</dd>
+        <dt class="col-4 text-muted">Risk Score</dt><dd class="col-8">{{ status_badge(inc.risk_score|string + " / 100 (" + inc.severity + ")", inc.severity) }}</dd>
+        <dt class="col-4 text-muted">Status</dt><dd class="col-8"><code>{{ inc.status }}</code></dd>
+        <dt class="col-4 text-muted">Assigned To</dt><dd class="col-8">{{ inc.assigned_to_name or inc.assignment_source }} ({{ inc.assignment_reason }})</dd>
+        <dt class="col-4 text-muted">Resolution Notes</dt><dd class="col-8">{{ inc.resolution_notes or "None yet" }}</dd>
+      </dl>
+      <h3 class="h6 fw-bold small">Risk Factors</h3>
+      <ul class="small mb-0">{% for rf in inc.risk_factors %}<li>{{ rf }}</li>{% endfor %}</ul>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-2">Lifecycle &amp; Resolution</h2>
+      <form method="post" action="{{ url_for('incidents.incident_transition', incident_id=inc._id) }}" class="row g-2 mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="col-12 col-md-6"><label for="tr-st" class="form-label small">New Status</label>
+          <select id="tr-st" name="status" class="form-select form-select-sm">{% for s in statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>
+        </div>
+        <div class="col-12"><label for="tr-notes" class="form-label small">Resolution / Action Notes</label>
+          <textarea id="tr-notes" name="resolution_notes" rows="2" class="form-control form-control-sm" placeholder="Required for resolved or false_positive"></textarea>
+        </div>
+        {% if is_admin %}
+        <div class="col-6"><div class="form-check"><input id="tr-force" type="checkbox" name="force" class="form-check-input" /><label for="tr-force" class="form-check-label small">Force Resolve</label></div></div>
+        <div class="col-6"><div class="form-check"><input id="tr-fb" type="checkbox" name="add_training_feedback" class="form-check-input" /><label for="tr-fb" class="form-check-label small">Add False-Positive to AI Training</label></div></div>
+        {% endif %}
+        <div class="col-12"><button type="submit" class="btn btn-primary btn-sm">Update Status</button></div>
+      </form>
+
+      {% if is_admin %}
+      <hr />
+      <h3 class="h6 fw-bold mb-2">Admin Reassignment</h3>
+      <form method="post" action="{{ url_for('incidents.incident_reassign', incident_id=inc._id) }}" class="row g-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="col-6"><label for="re-u" class="form-label small">Assign User</label>
+          <select id="re-u" name="assignee_user_id" class="form-select form-select-sm">{% for u in users %}<option value="{{ u._id }}">{{ u.name }} ({{ u.role }})</option>{% endfor %}</select>
+        </div>
+        <div class="col-6"><label for="re-r" class="form-label small">Reason</label><input id="re-r" name="reason" class="form-control form-control-sm" required /></div>
+        <div class="col-12"><button type="submit" class="btn btn-outline-primary btn-sm">Reassign</button></div>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-6">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-2">Activity Timeline ({{ timeline|length }})</h2>
+      {% if timeline %}
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Time</th><th>App</th><th>Title / Domain</th></tr></thead>
+        <tbody>{% for a in timeline %}<tr><td class="small text-muted">{{ a.timestamp.strftime('%H:%M:%S') if a.timestamp else '-' }}</td><td><code>{{ a.app_name }}</code></td><td class="small">{{ a.domain or a.window_title }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}{{ empty_state("No activity timeline", "Surrounding workstation samples will appear here.") }}{% endif %}
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-2">Notification &amp; Command History</h2>
+      <p class="small text-muted mb-2">Email notifications: {{ email_logs|length }} &middot; Device commands: {{ commands|length }}</p>
+      {% if inc.reassignment_history %}
+        <h3 class="h6 fw-bold small">Reassignment History</h3>
+        <ul class="small">{% for h in inc.reassignment_history %}<li>{{ h.from_assignee }} &rarr; {{ h.to_assignee }} ({{ h.reason }})</li>{% endfor %}</ul>
+      {% endif %}
+      {% if not email_logs and not commands and not inc.reassignment_history %}
+        {{ empty_state("No notifications or commands yet", "Email logs (Phase 12) and device commands (Phase 14) will appear here.") }}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

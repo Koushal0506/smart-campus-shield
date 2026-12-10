@@ -14,7 +14,9 @@ from pymongo.database import Database
 from app.ai.anomaly import evaluate_device_anomaly
 from app.ai.classifier import build_feature_text, predict_sample
 from app.models.db import get_db
+from app.routes.realtime import emit_incident_notification
 from app.security.validators import ValidationError, require_string, validate_choice
+from app.services.incident_service import resolve_incident_assignee
 
 _LOGGER = logging.getLogger(__name__)
 _SEED_RULES_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "seed" / "restricted_rules_seed.json"
@@ -387,6 +389,11 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
         severity = (
             "critical" if risk_score >= 80 else "high" if risk_score >= 60 else "medium" if risk_score >= 35 else "low"
         )
+        assignee = resolve_incident_assignee(
+            device_id=device_id,
+            started_at=streak_start,
+            db=target_db,
+        )
         inc_doc = {
             "device_id": device_id,
             "lab_code": lab_code,
@@ -404,14 +411,20 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
             "risk_score": risk_score,
             "risk_factors": risk_factors,
             "sample_count": 1,
-            "assigned_to": None,
-            "assignment_source": "unassigned",
+            "assigned_to": assignee["assigned_to"],
+            "assigned_faculty_id": assignee["assigned_faculty_id"],
+            "assigned_to_name": assignee["assigned_to_name"],
+            "assigned_to_email": assignee["assigned_to_email"],
+            "assignment_source": assignee["assignment_source"],
+            "assignment_reason": assignee["assignment_reason"],
+            "reassignment_history": [],
             "created_at": now,
             "updated_at": now,
         }
         res = target_db["incidents"].insert_one(inc_doc)
         inc_doc["_id"] = res.inserted_id
         created_incidents.append(inc_doc)
+        emit_incident_notification(inc_doc)
 
     return created_incidents
 

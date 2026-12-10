@@ -24,7 +24,16 @@ def get_admin_summary() -> dict[str, int]:
     )
     offline_computers = max(total_computers - online_computers, 0)
     active_incidents = db["incidents"].count_documents(
-        {"status": {"$in": ["open", "acknowledged"]}}
+        {
+            "status": {
+                "$in": [
+                    "open",
+                    "acknowledged",
+                    "escalated",
+                    "admin_intervention_requested",
+                ]
+            }
+        }
     )
     users_count = db["users"].count_documents({})
 

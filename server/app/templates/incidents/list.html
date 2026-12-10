@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state, status_badge %}
+{% block title %}Incidents - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 fw-bold mb-0">Incidents ({{ total }})</h1>
+</div>
+
+{% if error %}<div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>{% endif %}
+{% if message %}<div class="alert alert-success py-2 small" role="alert">{{ message }}</div>{% endif %}
+
+<div class="scs-card p-3 mb-3">
+  <form method="get" action="{{ url_for('incidents.incidents_list') }}" class="row g-2 align-items-end">
+    <div class="col-12 col-md-2"><label for="i-q" class="form-label small">Search</label><input id="i-q" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Device / rule" /></div>
+    <div class="col-6 col-md-2"><label for="i-st" class="form-label small">Status</label>
+      <select id="i-st" name="status" class="form-select form-select-sm"><option value="">All</option>{% for s in statuses %}<option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-2"><label for="i-cat" class="form-label small">Category</label>
+      <select id="i-cat" name="category" class="form-select form-select-sm"><option value="">All</option>{% for c in categories %}<option value="{{ c }}" {% if filters.category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-2"><label for="i-sev" class="form-label small">Severity</label>
+      <select id="i-sev" name="severity" class="form-select form-select-sm"><option value="">All</option>{% for sv in severities %}<option value="{{ sv }}" {% if filters.severity == sv %}selected{% endif %}>{{ sv }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-2"><label for="i-lab" class="form-label small">Lab</label>
+      <select id="i-lab" name="lab" class="form-select form-select-sm"><option value="">All</option>{% for l in labs %}<option value="{{ l.lab_code }}" {% if filters.lab == l.lab_code %}selected{% endif %}>{{ l.name }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-1"><label for="i-b" class="form-label small">Branch</label>
+      <select id="i-b" name="branch" class="form-select form-select-sm"><option value="">All</option>{% for b in branches %}<option value="{{ b }}" {% if filters.branch == b %}selected{% endif %}>{{ b }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-1"><label for="i-sec" class="form-label small">Sec</label>
+      <select id="i-sec" name="section" class="form-select form-select-sm"><option value="">All</option>{% for s in sections %}<option value="{{ s }}" {% if filters.section == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-2"><label for="i-asg" class="form-label small">Assignee</label>
+      <select id="i-asg" name="assignee" class="form-select form-select-sm"><option value="">All</option><option value="unassigned" {% if filters.assignee == 'unassigned' %}selected{% endif %}>Unassigned</option>{% for u in users %}<option value="{{ u._id }}" {% if filters.assignee == u._id|string %}selected{% endif %}>{{ u.name }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-2"><label for="i-sd" class="form-label small">From</label><input id="i-sd" name="start_date" type="date" value="{{ filters.start_date }}" class="form-control form-control-sm" /></div>
+    <div class="col-6 col-md-2"><label for="i-ed" class="form-label small">To</label><input id="i-ed" name="end_date" type="date" value="{{ filters.end_date }}" class="form-control form-control-sm" /></div>
+    <div class="col-12 col-md-2 d-flex gap-1"><button type="submit" class="btn btn-primary btn-sm w-100">Filter</button><a href="{{ url_for('incidents.incidents_list') }}" class="btn btn-outline-secondary btn-sm">Reset</a></div>
+  </form>
+</div>
+
+<div class="scs-card p-3">
+  {% if incidents %}
+  <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+    <thead><tr><th>Device</th><th>Lab</th><th>Category</th><th>Risk</th><th>Status</th><th>Assigned To</th><th>Reason</th><th>Created (UTC)</th><th></th></tr></thead>
+    <tbody>{% for inc in incidents %}<tr>
+      <td><code>{{ inc.device_id }}</code></td><td>{{ inc.lab_code }}</td><td>{{ inc.category }}</td>
+      <td>{{ status_badge(inc.risk_score|string + " (" + inc.severity + ")", inc.severity) }}</td>
+      <td><code>{{ inc.status }}</code></td>
+      <td>{{ inc.assigned_to_name or inc.assignment_source }}</td>
+      <td class="small text-muted">{{ inc.assignment_reason or "-" }}</td>
+      <td class="small text-muted">{{ inc.created_at.strftime('%Y-%m-%d %H:%M') if inc.created_at else "-" }}</td>
+      <td><a href="{{ url_for('incidents.incident_detail', incident_id=inc._id) }}" class="btn btn-outline-primary btn-sm">Inspect</a></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if total_pages > 1 %}
+  <nav aria-label="Incidents pagination" class="mt-3"><ul class="pagination pagination-sm mb-0">
+    <li class="page-item {% if page <= 1 %}disabled{% endif %}"><a class="page-link" href="{{ url_for('incidents.incidents_list', page=page-1, status=filters.status, category=filters.category, lab=filters.lab, severity=filters.severity, q=filters.q) }}">Previous</a></li>
+    <li class="page-item disabled"><span class="page-link">{{ page }} / {{ total_pages }}</span></li>
+    <li class="page-item {% if page >= total_pages %}disabled{% endif %}"><a class="page-link" href="{{ url_for('incidents.incidents_list', page=page+1, status=filters.status, category=filters.category, lab=filters.lab, severity=filters.severity, q=filters.q) }}">Next</a></li>
+  </ul></nav>
+  {% endif %}
+  {% else %}{{ empty_state("No incidents found", "Incidents matching your filters and role scope will appear here.") }}{% endif %}
+</div>
+{% endblock %}
