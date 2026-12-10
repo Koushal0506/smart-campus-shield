@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 15 — Reports, Security Hardening and Server Testing (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 16 — Windows Agent Foundation and Secure Configuration (`Implemented, awaiting verification`)
 - **API Contract Version:** `v2 (frozen)`
 - **Integration Status:** Not started (scheduled for Phase 23)
 - **Deployment Status:** Not deployed (local foundation only)
-- **Next Task:** Verify Phase 15 (`/reports` CSV/PDF, security headers, `docs/SECURITY_REVIEW.md`, full `pytest`), then begin **Part 2: Phase 16 — Windows Agent Foundation**.
+- **Next Task:** Verify Phase 16 (`python -m scs_agent`, DPAPI setup, consent notice, tray icon, `pytest`), then begin **Phase 17 — DPAPI-Protected Configuration & Device Onboarding Client**.
 
 ---
 
@@ -38,7 +38,7 @@
 ### Part 2 — Windows Agent + Chrome Extension (Laptop 2)
 | Phase | Name | Status |
 | :--- | :--- | :--- |
-| **Phase 16** | Agent Project Setup, Visible Consent Notice & Tray UI (`pystray`) | Pending |
+| **Phase 16** | Agent Project Setup, Visible Consent Notice & Tray UI (`pystray`) | **Implemented, awaiting verification** |
 | **Phase 17** | DPAPI-Protected Configuration & Device Onboarding Client | Pending |
 | **Phase 18** | Activity Collector (`psutil` + `pywin32` Window Title Trimming) | Pending |
 | **Phase 19** | Offline SQLite Queue, Heartbeat & Retry/Backoff Client | Pending |
@@ -75,6 +75,7 @@
 - Real-time Admin Dashboard live incident feed (`/api/dashboard/live` + polling), Lab Administrator workspace (`/lab/dashboard`), and Security Audit Log viewer (`/audit-logs`)
 - Reports (10 types, streaming formula-safe CSV, ReportLab PDF with page numbers), HTTP security headers, upload retention cleanup, and `docs/SECURITY_REVIEW.md` (`server/app/services/report_service.py`, `server/app/routes/reports.py`, `server/app/services/retention_service.py`)
 - Development/presentation Demo Data Seeder (`flask seed-demo`, `flask clear-demo`, `flask demo-status`), `DEMO DATA PRESENT` banner & badges, `Contains demo data` report notices, and `docs/DEMO_DATA.md` (`Implemented, awaiting verification`)
+- Windows Agent Foundation (`agent/src/scs_agent/`): DPAPI user-scope config (`CryptProtectData`), `hashlib.scrypt` emergency password, atomic writes/corruption backup, tkinter setup & consent windows, `pystray` 5-state visible tray icon, `pywin32` named mutex, rotating secret-masked logs, `agent/README.md`, and Phase 16 `pytest` suite
 
 ---
 
@@ -120,3 +121,4 @@
 | 2026-12-10 | Phase 13 | Implemented Admin Dashboard live incident feed (`/api/dashboard/live` 15s polling + XSS-safe DOM updates), real-data Lab Administrator dashboard (`/lab/dashboard`), Security Audit Log viewer (`/audit-logs` with action filter & RBAC), and Phase 13 `pytest` suite. Set Phase 13 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 15 | Implemented 10-type reporting (`/reports`), formula-neutralized streaming CSV, ReportLab PDF with page numbers, HTTP security headers (CSP/nosniff/SAMEORIGIN/Referrer/HSTS), `cleanup_orphaned_uploads` retention + CLI, `docs/SECURITY_REVIEW.md`, `README.md` server setup guide, and Phase 15 + E2E workflow `pytest` suite. Set Phase 15 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Demo | Implemented CLI-only demo data seeder (`flask seed-demo`, `flask clear-demo`, `flask demo-status`) with production/DB guardrails, `secrets`-generated ephemeral credentials (`demo_credentials.txt` git-ignored), `is_demo` + `demo_batch_id` tagging, real-pipeline activity/incident scenarios, `DEMO DATA PRESENT` UI banner/badges, report demo notices, `docs/DEMO_DATA.md`, and `pytest` suite. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-11 | Phase 16 | Implemented Windows Agent foundation (`agent/src/scs_agent/`): user-scope DPAPI config (`CryptProtectData`) + atomic writes + corruption backup, `hashlib.scrypt` emergency password, tkinter setup & consent dialogs, `pystray` 5-state visible tray icon, `pywin32` named mutex single-instance guard, rotating secret-masked logging + global excepthook, `agent/README.md`, and Phase 16 `pytest` suite. Set Phase 16 status to `Implemented, awaiting verification`. | Senior Software Architect |
