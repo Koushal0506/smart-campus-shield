@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 13 — Real-Time Dashboard & Live Monitoring (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 15 — Reports, Security Hardening and Server Testing (`Implemented, awaiting verification`)
 - **API Contract Version:** `v2 (frozen)`
 - **Integration Status:** Not started (scheduled for Phase 23)
 - **Deployment Status:** Not deployed (local foundation only)
-- **Next Task:** Verify Phase 13 (`/admin/dashboard` live feed, `/lab/dashboard`, `/audit-logs`, `pytest`), then proceed to **Phase 15: PDF/CSV Reports & Settings UI**.
+- **Next Task:** Verify Phase 15 (`/reports` CSV/PDF, security headers, `docs/SECURITY_REVIEW.md`, full `pytest`), then begin **Part 2: Phase 16 — Windows Agent Foundation**.
 
 ---
 
@@ -33,7 +33,7 @@
 | **Phase 12** | SMTP Email Notification Service & Delivery Logging | **Implemented, awaiting verification** |
 | **Phase 13** | Real-Time Dashboard (Bootstrap 5, Chart.js, Flask-SocketIO) | **Implemented, awaiting verification** |
 | **Phase 14** | Faculty Dashboard & Device Command Lifecycle (6 Commands) | **Implemented, awaiting verification** |
-| **Phase 15** | PDF/CSV Report Generation (`reportlab`) & Admin Settings UI | Pending |
+| **Phase 15** | Reports (CSV/PDF), Security Hardening & Full Server Testing | **Implemented, awaiting verification** |
 
 ### Part 2 — Windows Agent + Chrome Extension (Laptop 2)
 | Phase | Name | Status |
@@ -73,6 +73,7 @@
 - Outbound SMTP email notifications with STARTTLS, escaped HTML/plain templates, 3-attempt backoff retry, restart recovery, duplicate & hourly rate limits, and `/notifications` UI (`server/app/services/email_service.py`, `server/app/routes/notifications.py`)
 - Faculty Dashboard (current/upcoming classes, lab computers, assigned incidents, scoped activity) and 6-command device control (`server/app/services/command_service.py`, `server/app/routes/commands.py`)
 - Real-time Admin Dashboard live incident feed (`/api/dashboard/live` + polling), Lab Administrator workspace (`/lab/dashboard`), and Security Audit Log viewer (`/audit-logs`)
+- Reports (10 types, streaming formula-safe CSV, ReportLab PDF with page numbers), HTTP security headers, upload retention cleanup, and `docs/SECURITY_REVIEW.md` (`server/app/services/report_service.py`, `server/app/routes/reports.py`, `server/app/services/retention_service.py`)
 
 ---
 
@@ -116,3 +117,4 @@
 | 2026-12-10 | Phase 12 | Implemented `smtplib` + STARTTLS email notifications (`email_service.py`), escaped HTML/plain templates, `skipped:smtp_not_configured` handling + Admin Dashboard warning, 3-attempt exponential backoff & restart recovery, duplicate & hourly rate limits, `/notifications` history/test/resend UI, `docs/EMAIL_SETUP.md`, and Phase 12 mocked-SMTP `pytest` suite. Set Phase 12 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 14 | Implemented real-data Faculty Dashboard (`get_faculty_dashboard_data`) and 6-command device control (`warn`, `kill_process`, `lock`, `unlock`, `block_domain`, `unblock_domain`) with protected-process/wildcard/path rejection, 2-min pending expiry, role/lab/incident RBAC, bulk warn, confirmation modals, per-user/device rate limits, `/commands` history UI, and Phase 14 `pytest` suite. Set Phase 14 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 13 | Implemented Admin Dashboard live incident feed (`/api/dashboard/live` 15s polling + XSS-safe DOM updates), real-data Lab Administrator dashboard (`/lab/dashboard`), Security Audit Log viewer (`/audit-logs` with action filter & RBAC), and Phase 13 `pytest` suite. Set Phase 13 status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-10 | Phase 15 | Implemented 10-type reporting (`/reports`), formula-neutralized streaming CSV, ReportLab PDF with page numbers, HTTP security headers (CSP/nosniff/SAMEORIGIN/Referrer/HSTS), `cleanup_orphaned_uploads` retention + CLI, `docs/SECURITY_REVIEW.md`, `README.md` server setup guide, and Phase 15 + E2E workflow `pytest` suite. Set Phase 15 status to `Implemented, awaiting verification`. | Senior Software Architect |

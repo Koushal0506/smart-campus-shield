@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state %}
+{% block title %}Reports - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<h1 class="h4 fw-bold mb-3">Reports &amp; Exports</h1>
+
+{% if error %}<div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>{% endif %}
+
+<div class="scs-card p-3 mb-4">
+  <form method="get" action="{{ url_for('reports.reports_index') }}" class="row g-2 align-items-end">
+    <div class="col-12 col-md-4"><label for="r-type" class="form-label small">Report Type</label>
+      <select id="r-type" name="type" class="form-select form-select-sm">
+        {% for key, label in report_types %}
+          <option value="{{ key }}" {% if selected_type == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2"><label for="r-sd" class="form-label small">From</label><input id="r-sd" name="start_date" type="date" value="{{ start_date }}" class="form-control form-control-sm" /></div>
+    <div class="col-6 col-md-2"><label for="r-ed" class="form-label small">To</label><input id="r-ed" name="end_date" type="date" value="{{ end_date }}" class="form-control form-control-sm" /></div>
+    <div class="col-12 col-md-4 d-flex gap-2">
+      <button type="submit" class="btn btn-primary btn-sm">Preview</button>
+      <a href="{{ url_for('reports.reports_export_csv', type=selected_type, start_date=start_date, end_date=end_date) }}" class="btn btn-outline-primary btn-sm">Export CSV</a>
+      <a href="{{ url_for('reports.reports_export_pdf', type=selected_type, start_date=start_date, end_date=end_date) }}" class="btn btn-outline-danger btn-sm">Export PDF</a>
+    </div>
+  </form>
+</div>
+
+{% if report %}
+<div class="scs-card p-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+    <h2 class="h6 fw-bold mb-0">{{ report.title }}</h2>
+    <div class="small text-muted">
+      Rows: {{ report.summary.row_count }} &middot; Window: {{ report.summary.window_start }} to {{ report.summary.window_end }}
+    </div>
+  </div>
+
+  {% if report.rows %}
+  <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+    <thead class="table-light"><tr>{% for h in report.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in report.rows %}<tr>{% for cell in row %}<td class="small">{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}
+    {{ empty_state("No data in selected period", "Adjust the date range or wait for real records to accumulate.") }}
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

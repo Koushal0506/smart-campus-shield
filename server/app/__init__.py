@@ -26,11 +26,13 @@ from app.routes.health import health_bp
 from app.routes.incidents import incidents_bp
 from app.routes.notifications import notifications_bp
 from app.routes.ocr import ocr_bp
+from app.routes.reports import reports_bp
 from app.routes.timetables import timetables_bp
 from app.security.permissions import role_has_permission
 from app.security.validators import ValidationError
 from app.services.detection_service import seed_restricted_rules
 from app.services.email_service import recover_pending_email_jobs
+from app.services.retention_service import cleanup_orphaned_uploads
 from app.services.user_service import create_user, has_super_admin
 
 
@@ -69,7 +71,24 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(incidents_bp)
     app.register_blueprint(notifications_bp)
     app.register_blueprint(commands_bp)
+    app.register_blueprint(reports_bp)
     app.register_blueprint(agent_bp)
+
+    @app.after_request
+    def _apply_security_headers(response):
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+        )
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if not app.debug and not app.testing and app.config.get("SESSION_COOKIE_SECURE"):
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
+        return response
     # Register SocketIO event handlers without shadowing local `app`.
     __import__("app.routes.realtime")
     if not app.config.get("TESTING", False):
@@ -106,7 +125,7 @@ def _register_context_processors(app: Flask) -> None:
             if role_has_permission(role, "timetable.manage"):
                 nav_items.append({"label": "Timetables", "url": "/timetables", "enabled": True})
             if role_has_permission(role, "reports.view"):
-                nav_items.append({"label": "Reports", "url": "#", "enabled": False})
+                nav_items.append({"label": "Reports", "url": "/reports", "enabled": True})
             if role_has_permission(role, "users.manage"):
                 nav_items.append({"label": "User Management", "url": "/admin/users", "enabled": True})
             if role_has_permission(role, "audit.view"):
@@ -175,3 +194,9 @@ def _register_cli_commands(app: Flask) -> None:
             f"Trained {metrics['version']}: accuracy={metrics['accuracy']:.4f}, "
             f"macro_f1={metrics['macro_f1']:.4f} (report written to docs/MODEL_REPORT.md)."
         )
+
+    @app.cli.command("cleanup-retention")
+    def cleanup_retention_command() -> None:
+        """Remove orphaned upload files older than 90 days."""
+        removed = cleanup_orphaned_uploads(app.config["UPLOAD_FOLDER"])
+        click.echo(f"Cleaned up {removed} orphaned upload file(s).")

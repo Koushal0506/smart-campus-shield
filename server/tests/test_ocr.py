@@ -75,7 +75,13 @@ def test_upload_validation_rejects_bad_ext_spoofed_mime_oversize_and_traversal(t
 
 def test_missing_tesseract_fails_cleanly_without_fake_results(db_or_skip, tmp_path, monkeypatch):
     """When Tesseract is missing, run_ocr_job marks status=failed with Windows help and 0 fake entries."""
+    from pathlib import Path
     monkeypatch.setattr("shutil.which", lambda _: None)
+    orig_exists = Path.exists
+    monkeypatch.setattr(
+        "app.services.ocr_service.Path.exists",
+        lambda self: False if "tesseract" in str(self).lower() else orig_exists(self),
+    )
     tess = detect_tesseract(configured_cmd=r"C:\nonexistent\tesseract.exe")
     assert tess["installed"] is False
     assert "TESSERACT_CMD" in tess["install_help"]

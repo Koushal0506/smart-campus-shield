@@ -80,14 +80,30 @@ smart-campus-shield/
 
 ---
 
-## Setup
+## Setup (Central Server on Windows PowerShell)
 
-> **Note:** Application entrypoints, database initialization, and runtime scripts will be **added in later phases** (Phase 2+).
-
-1. **Server Virtual Environment (`server/`):**
-   Create a virtual environment, activate it, copy `server/.env.example` to `server/.env`, and install `server/requirements.txt`.
-2. **Agent Virtual Environment (`agent/`):**
-   Create a virtual environment, activate it, and install `agent/requirements.txt`.
+1. **Create & populate virtual environment (`server/`):**
+   ```powershell
+   cd d:\KOUSHAL\Study_Material\Cyber\smart-campus-shield\server
+   python -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   Copy-Item .env.example .env
+   ```
+2. **Configure `server/.env`:**
+   Set `SECRET_KEY` (32+ random chars), `MONGO_URI` (local MongoDB or MongoDB Atlas), `MONGO_DB_NAME`, and optional `TESSERACT_CMD` / `SMTP_*` values.
+3. **Initialize database indexes, seed rules, AI model, and Super Admin:**
+   ```powershell
+   .\.venv\Scripts\flask.exe --app run.py ensure-indexes
+   .\.venv\Scripts\flask.exe --app run.py seed-rules
+   .\.venv\Scripts\flask.exe --app run.py train-model
+   .\.venv\Scripts\flask.exe --app run.py create-super-admin
+   ```
+4. **Run the server and test suite:**
+   ```powershell
+   .\.venv\Scripts\python.exe run.py
+   .\.venv\Scripts\python.exe -m pytest -v
+   ```
+   *(Windows Agent setup in `agent/` will be added in Phases 16–22.)*
 
 ---
 
