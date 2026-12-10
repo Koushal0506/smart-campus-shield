@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+from scs_agent import __version__
+from scs_agent.collector.win_sampler import get_host_metadata
 from scs_agent.config.store import (
     AgentConfig,
     ConfigError,
     generate_bridge_token,
     validate_setup_inputs,
 )
+from scs_agent.network.api_client import AgentApiClient
 
 
 def show_setup_window() -> AgentConfig | None:
@@ -57,12 +61,48 @@ def show_setup_window() -> AgentConfig | None:
     btn_frame.grid(row=8, column=0, columnspan=2, sticky=tk.EW, pady=(8, 0))
 
     def _on_test_connection() -> None:
-        messagebox.showinfo(
-            "Test Connection",
-            "Live server connectivity testing is not yet available in Phase 16.\n"
-            "It will be enabled in Phase 18/19 (Agent HTTP Client).",
-            parent=root,
-        )
+        server_url, device_id, api_key, _, _, _ = [v.get() for v in vars_list]
+        url_clean = server_url.strip().rstrip("/")
+        dev_clean = device_id.strip()
+        key_clean = api_key.strip()
+        if not url_clean or not dev_clean or not key_clean:
+            messagebox.showwarning(
+                "Missing Fields",
+                "Enter Server URL, Device ID, and API Key first.",
+                parent=root,
+            )
+            return
+
+        test_btn.configure(state=tk.DISABLED, text="Testing...")
+
+        def _worker() -> None:
+            client = AgentApiClient(server_url=url_clean, device_id=dev_clean, api_key=key_clean)
+            meta = get_host_metadata()
+            resp = client.send_heartbeat(
+                hostname=meta["hostname"],
+                ip_address=meta["ip_address"],
+                username=meta["username"],
+                agent_version=__version__,
+            )
+
+            def _finish() -> None:
+                test_btn.configure(state=tk.NORMAL, text="Test Connection")
+                if resp.ok:
+                    messagebox.showinfo(
+                        "Connection Succeeded",
+                        f"Heartbeat accepted (200 OK).\nServer time: {resp.data.get('server_time', 'unknown')}",
+                        parent=root,
+                    )
+                else:
+                    messagebox.showerror(
+                        "Connection Failed",
+                        f"Status: {resp.status_code}\nError: {resp.error}",
+                        parent=root,
+                    )
+
+            root.after(0, _finish)
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     def _on_save() -> None:
         nonlocal result
@@ -98,11 +138,12 @@ def show_setup_window() -> AgentConfig | None:
         root.destroy()
 
     root.protocol("WM_DELETE_WINDOW", _on_cancel)
-    ttk.Button(
+    test_btn = ttk.Button(
         btn_frame,
-        text="Test Connection (Phase 18)",
+        text="Test Connection",
         command=_on_test_connection,
-    ).pack(side=tk.LEFT)
+    )
+    test_btn.pack(side=tk.LEFT)
     ttk.Button(btn_frame, text="Cancel", command=_on_cancel).pack(side=tk.RIGHT, padx=(8, 0))
     ttk.Button(btn_frame, text="Save & Continue", command=_on_save).pack(side=tk.RIGHT)
 

@@ -81,12 +81,15 @@ class AgentTrayApp:
         logs_dir: Path,
         *,
         last_sample_fn: Optional[Callable[[], Optional[dict]]] = None,
+        on_reenter_credentials_fn: Optional[Callable[[], None]] = None,
         on_exit_fn: Optional[Callable[[], None]] = None,
     ) -> None:
         self.config = config
         self.logs_dir = logs_dir
         self._last_sample_fn = last_sample_fn
+        self._on_reenter_credentials_fn = on_reenter_credentials_fn
         self._on_exit_fn = on_exit_fn
+        self.warning_message = ""
         self.state = AgentState.STOPPED
         self._lock = threading.Lock()
         self._icon = pystray.Icon(
@@ -100,6 +103,7 @@ class AgentTrayApp:
         return pystray.Menu(
             pystray.MenuItem(lambda item: f"Status: {self.state.value}", self._on_status),
             pystray.MenuItem("Show last sample", self._on_show_last_sample),
+            pystray.MenuItem("Re-enter Credentials", self._on_reenter_credentials),
             pystray.MenuItem("View Notice", self._on_view_notice),
             pystray.MenuItem("About / Version", self._on_about),
             pystray.MenuItem("Open Logs Folder", self._on_open_logs),
@@ -115,7 +119,21 @@ class AgentTrayApp:
             self._icon.title = f"Smart Campus Shield AI ({new_state.value})"
             self._icon.update_menu()
 
+    def show_warning(self, title: str, message: str) -> None:
+        """Display a visible warning message and remember it in Status."""
+        self.warning_message = message
+        threading.Thread(
+            target=_show_info_dialog,
+            args=(title, message),
+            daemon=True,
+        ).start()
+
+    def _on_reenter_credentials(self, icon, item) -> None:
+        if self._on_reenter_credentials_fn is not None:
+            threading.Thread(target=self._on_reenter_credentials_fn, daemon=True).start()
+
     def _on_status(self, icon, item) -> None:
+        warn_line = f"\nWarning: {self.warning_message}" if self.warning_message else ""
         threading.Thread(
             target=_show_info_dialog,
             args=(
@@ -124,7 +142,7 @@ class AgentTrayApp:
                 f"Device ID: {self.config.device_id}\n"
                 f"Server URL: {self.config.server_url}\n"
                 f"Bridge Port: 127.0.0.1:{self.config.bridge_port}\n"
-                f"Consent Accepted: {self.config.consent_timestamp}",
+                f"Consent Accepted: {self.config.consent_timestamp}{warn_line}",
             ),
             daemon=True,
         ).start()

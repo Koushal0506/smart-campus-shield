@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 17 — Windows Activity Collection (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 18 — Server Communication and Offline Queue (`Implemented, awaiting verification`)
 - **API Contract Version:** `v2 (frozen)`
-- **Integration Status:** Not started (scheduled for Phase 23)
+- **Integration Status:** Local same-laptop testing ready (Phase 18)
 - **Deployment Status:** Not deployed (local foundation only)
-- **Next Task:** Verify Phase 17 (`pytest` in `agent/`, `"Show last sample"` in tray), then begin **Phase 18 — Offline SQLite Queue, Heartbeat & Retry/Backoff Client**.
+- **Next Task:** Verify Phase 18 (`pytest` in `agent/`, live same-laptop run against Flask server & `tools/mock_server.py`), then begin **Phase 19/20 — Localhost Bridge (`127.0.0.1`) & Chrome Manifest V3 Extension**.
 
 ---
 
@@ -41,7 +41,7 @@
 | **Phase 16** | Agent Project Setup, Visible Consent Notice & Tray UI (`pystray`) | **Implemented, awaiting verification** |
 | **Phase 17** | DPAPI-Protected Configuration & Device Onboarding Client | Pending |
 | **Phase 18** | Activity Collector (`psutil` + `pywin32` Window Title Trimming) | **Implemented, awaiting verification** *(completed as Phase 17)* |
-| **Phase 19** | Offline SQLite Queue, Heartbeat & Retry/Backoff Client | Pending |
+| **Phase 19** | Offline SQLite Queue, Heartbeat & Retry/Backoff Client | **Implemented, awaiting verification** *(completed as Phase 18)* |
 | **Phase 20** | Localhost Bridge (`127.0.0.1`) & Chrome Manifest V3 Extension | Pending |
 | **Phase 21** | Command Executor (6 Whitelisted Commands) & Soft-Lock Overlay | Pending |
 | **Phase 22** | Transparent Tamper Detection & PyInstaller Windows Packaging | Pending |
@@ -77,6 +77,7 @@
 - Development/presentation Demo Data Seeder (`flask seed-demo`, `flask clear-demo`, `flask demo-status`), `DEMO DATA PRESENT` banner & badges, `Contains demo data` report notices, and `docs/DEMO_DATA.md` (`Implemented, awaiting verification`)
 - Windows Agent Foundation (`agent/src/scs_agent/`): DPAPI user-scope config (`CryptProtectData`), `hashlib.scrypt` emergency password, atomic writes/corruption backup, tkinter setup & consent windows, `pystray` 5-state visible tray icon, `pywin32` named mutex, rotating secret-masked logs, `agent/README.md`, and Phase 16 `pytest` suite
 - Windows Activity Collection (`agent/src/scs_agent/collector/`): foreground window/process sampler (`pywin32` + `psutil`), `GetLastInputInfo` idle & `OpenInputDesktop` lock-screen skip, sleep/clock-jump gap drop, consecutive sample merging, central privacy sanitizer + Contract v2 whitelist, 100-sample batching, `"Show last sample"` tray menu, and Phase 17 `pytest` suite
+- Server Communication & Offline Queue (`agent/src/scs_agent/network/`): Contract v2 `requests.Session` client (`5s`/`10s` timeouts, TLS verify, exponential backoff + jitter, `401` pause/re-entry, `429 Retry-After`), DPAPI-encrypted SQLite FIFO offline queue (`OfflineQueue`), separate Heartbeat/Upload/Poll worker threads, functional `Test Connection`, `tools/mock_server.py`, and Phase 18 `pytest` suite
 
 ---
 
@@ -124,3 +125,4 @@
 | 2026-12-10 | Demo | Implemented CLI-only demo data seeder (`flask seed-demo`, `flask clear-demo`, `flask demo-status`) with production/DB guardrails, `secrets`-generated ephemeral credentials (`demo_credentials.txt` git-ignored), `is_demo` + `demo_batch_id` tagging, real-pipeline activity/incident scenarios, `DEMO DATA PRESENT` UI banner/badges, report demo notices, `docs/DEMO_DATA.md`, and `pytest` suite. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 16 | Implemented Windows Agent foundation (`agent/src/scs_agent/`): user-scope DPAPI config (`CryptProtectData`) + atomic writes + corruption backup, `hashlib.scrypt` emergency password, tkinter setup & consent dialogs, `pystray` 5-state visible tray icon, `pywin32` named mutex single-instance guard, rotating secret-masked logging + global excepthook, `agent/README.md`, and Phase 16 `pytest` suite. Set Phase 16 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 17 | Implemented Windows Activity Collection (`agent/src/scs_agent/collector/`): 10s `pywin32`/`psutil` foreground sampler, `GetLastInputInfo` idle (>5 min) & `OpenInputDesktop` lock-screen skip, sleep/clock-jump gap drop, consecutive sample merging, central privacy sanitizer (query/fragment stripping, <=200 char titles, strict 6-field Contract v2 whitelist), 100-sample batching, `"Show last sample"` tray menu, and Phase 17 `pytest` suite (including forbidden-API source scan). Set status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-11 | Phase 18 | Implemented Server Communication & Offline Queue (`agent/src/scs_agent/network/`): Contract v2 `AgentApiClient` (`requests.Session`, 5s/10s timeouts, TLS verified, exponential backoff + jitter, `401` pause & tray re-entry, `429 Retry-After`), DPAPI-encrypted SQLite `OfflineQueue` (FIFO, max-size drop count, corruption recovery), Heartbeat/Upload/Command-Poll worker threads, functional `Test Connection` button, `tools/mock_server.py`, and Phase 18 `pytest` suite. Set status to `Implemented, awaiting verification`. | Senior Software Architect |

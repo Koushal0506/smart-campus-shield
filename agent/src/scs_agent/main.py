@@ -19,6 +19,9 @@ from scs_agent.config.store import (
     record_consent,
     save_config,
 )
+from scs_agent.network.api_client import AgentApiClient
+from scs_agent.network.offline_queue import OfflineQueue
+from scs_agent.network.workers import AgentWorkers
 from scs_agent.ui.consent_window import show_consent_window
 from scs_agent.ui.setup_window import show_setup_window
 from scs_agent.ui.tray import AgentTrayApp
@@ -87,17 +90,69 @@ def main() -> int:
             save_config(config, cfg_path)
             logger.info("Consent accepted (version=%s, ts=%s)", config.consent_version, config.consent_timestamp)
 
+        offline_queue = OfflineQueue(app_dir / "queue.db")
+        api_client = AgentApiClient(
+            server_url=config.server_url,
+            device_id=config.device_id,
+            api_key=config.api_key,
+        )
         collector = ActivityCollector()
-        collector.start()
+
+        tray_holder: dict[str, AgentTrayApp] = {}
+
+        def _on_auth_rejected(err: str) -> None:
+            t = tray_holder.get("tray")
+            if t is not None:
+                t.show_warning(
+                    "Device Credentials Rejected (401)",
+                    f"Server rejected device credentials ({err}).\n"
+                    "Uploads are paused and buffered safely in the offline queue.\n"
+                    "Use 'Re-enter Credentials' in the tray menu to update them.",
+                )
+
+        workers = AgentWorkers(
+            api_client=api_client,
+            collector=collector,
+            offline_queue=offline_queue,
+            on_state_change=lambda st: tray_holder["tray"].set_state(st) if "tray" in tray_holder else None,
+            on_auth_rejected=_on_auth_rejected,
+        )
+
+        def _reenter_credentials() -> None:
+            new_cfg = show_setup_window()
+            if new_cfg is None:
+                return
+            new_cfg.consent_accepted = config.consent_accepted
+            new_cfg.consent_timestamp = config.consent_timestamp
+            new_cfg.consent_version = config.consent_version
+            save_config(new_cfg, cfg_path)
+            mask_filter.add_secret(new_cfg.api_key)
+            mask_filter.add_secret(new_cfg.bridge_token)
+            api_client.update_credentials(
+                server_url=new_cfg.server_url,
+                device_id=new_cfg.device_id,
+                api_key=new_cfg.api_key,
+            )
+            if "tray" in tray_holder:
+                tray_holder["tray"].config = new_cfg
+                tray_holder["tray"].warning_message = ""
+            workers.resume_after_credential_update()
+
         tray = AgentTrayApp(
             config=config,
             logs_dir=logs_dir,
             last_sample_fn=collector.get_last_sample,
-            on_exit_fn=collector.stop,
+            on_reenter_credentials_fn=_reenter_credentials,
+            on_exit_fn=lambda: (workers.stop(), collector.stop()),
         )
+        tray_holder["tray"] = tray
+
+        collector.start()
+        workers.start()
         try:
             tray.run()
         finally:
+            workers.stop()
             collector.stop()
         return 0
     finally:
