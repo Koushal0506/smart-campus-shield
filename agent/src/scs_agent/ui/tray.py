@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from enum import Enum
+import json
 import logging
 import os
 from pathlib import Path
 import threading
 import tkinter as tk
 from tkinter import messagebox
+from typing import Callable, Optional
 
 from PIL import Image, ImageDraw
 import pystray
@@ -73,9 +75,18 @@ def _confirm_exit_dialog() -> bool:
 class AgentTrayApp:
     """Visible system tray controller; never runs in hidden mode."""
 
-    def __init__(self, config: AgentConfig, logs_dir: Path) -> None:
+    def __init__(
+        self,
+        config: AgentConfig,
+        logs_dir: Path,
+        *,
+        last_sample_fn: Optional[Callable[[], Optional[dict]]] = None,
+        on_exit_fn: Optional[Callable[[], None]] = None,
+    ) -> None:
         self.config = config
         self.logs_dir = logs_dir
+        self._last_sample_fn = last_sample_fn
+        self._on_exit_fn = on_exit_fn
         self.state = AgentState.STOPPED
         self._lock = threading.Lock()
         self._icon = pystray.Icon(
@@ -88,6 +99,7 @@ class AgentTrayApp:
     def _build_menu(self) -> pystray.Menu:
         return pystray.Menu(
             pystray.MenuItem(lambda item: f"Status: {self.state.value}", self._on_status),
+            pystray.MenuItem("Show last sample", self._on_show_last_sample),
             pystray.MenuItem("View Notice", self._on_view_notice),
             pystray.MenuItem("About / Version", self._on_about),
             pystray.MenuItem("Open Logs Folder", self._on_open_logs),
@@ -114,6 +126,18 @@ class AgentTrayApp:
                 f"Bridge Port: 127.0.0.1:{self.config.bridge_port}\n"
                 f"Consent Accepted: {self.config.consent_timestamp}",
             ),
+            daemon=True,
+        ).start()
+
+    def _on_show_last_sample(self, icon, item) -> None:
+        sample = self._last_sample_fn() if self._last_sample_fn is not None else None
+        if sample is None:
+            msg = "No activity sample collected yet (session may be idle, locked, or starting)."
+        else:
+            msg = json.dumps(sample, indent=2)
+        threading.Thread(
+            target=_show_info_dialog,
+            args=("Last Collected Sample (Sanitized)", msg),
             daemon=True,
         ).start()
 
@@ -148,6 +172,8 @@ class AgentTrayApp:
         def _ask_and_stop() -> None:
             if _confirm_exit_dialog():
                 _LOGGER.info("User confirmed agent exit from system tray.")
+                if self._on_exit_fn is not None:
+                    self._on_exit_fn()
                 self.set_state(AgentState.STOPPED)
                 self._icon.stop()
 

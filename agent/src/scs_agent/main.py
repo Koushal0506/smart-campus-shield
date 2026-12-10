@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import messagebox
 
 from scs_agent import CONSENT_NOTICE_VERSION, __version__
+from scs_agent.collector.collector import ActivityCollector
 from scs_agent.config.store import (
     CorruptedConfigError,
     backup_corrupted_config,
@@ -86,8 +87,18 @@ def main() -> int:
             save_config(config, cfg_path)
             logger.info("Consent accepted (version=%s, ts=%s)", config.consent_version, config.consent_timestamp)
 
-        tray = AgentTrayApp(config=config, logs_dir=logs_dir)
-        tray.run()
+        collector = ActivityCollector()
+        collector.start()
+        tray = AgentTrayApp(
+            config=config,
+            logs_dir=logs_dir,
+            last_sample_fn=collector.get_last_sample,
+            on_exit_fn=collector.stop,
+        )
+        try:
+            tray.run()
+        finally:
+            collector.stop()
         return 0
     finally:
         guard.release()
