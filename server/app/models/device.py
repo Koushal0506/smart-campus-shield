@@ -67,6 +67,9 @@ def create_device_record(
         "status": status,
         "is_deleted": False,
         "tamper_suspected": False,
+        "tamper_flags": [],
+        "last_event": None,
+        "queue_lag_seconds": None,
         "ip_address": None,
         "agent_version": None,
         "last_seen_at": None,
@@ -132,8 +135,49 @@ def update_device_heartbeat(
     )
 
 
-def flag_device_tamper(device_id: str, timestamp: datetime) -> None:
-    """Mark a device as tamper_suspected after receiving a tamper_suspected event."""
+def record_device_event_state(
+    device_id: str,
+    event_type: str,
+    detail: str,
+    timestamp: datetime,
+) -> None:
+    """Record the latest reported agent event summary on the device document."""
+    now = datetime.now(timezone.utc)
+    get_db()["devices"].update_one(
+        {"device_id": device_id},
+        {
+            "$set": {
+                "last_event": {
+                    "type": event_type,
+                    "detail": detail[:200],
+                    "timestamp": timestamp,
+                },
+                "updated_at": now,
+            }
+        },
+    )
+
+
+def update_device_queue_lag(device_id: str, lag_seconds: float) -> None:
+    """Update the latest observed offline-queue lag estimate on the device."""
+    get_db()["devices"].update_one(
+        {"device_id": device_id},
+        {
+            "$set": {
+                "queue_lag_seconds": float(lag_seconds),
+                "updated_at": datetime.now(timezone.utc),
+            }
+        },
+    )
+
+
+def flag_device_tamper(
+    device_id: str,
+    timestamp: datetime,
+    *,
+    flag_name: str = "tamper_suspected",
+) -> None:
+    """Mark a device as tamper_suspected and append flag_name to tamper_flags."""
     get_db()["devices"].update_one(
         {"device_id": device_id},
         {
@@ -141,6 +185,19 @@ def flag_device_tamper(device_id: str, timestamp: datetime) -> None:
                 "tamper_suspected": True,
                 "tamper_last_at": timestamp,
                 "updated_at": datetime.now(timezone.utc),
-            }
+            },
+            "$addToSet": {"tamper_flags": flag_name},
+        },
+    )
+
+
+def clear_device_tamper_flags(device_id: str) -> dict[str, Any] | None:
+    """Reset tamper_suspected and tamper_flags on a non-deleted device."""
+    return update_device_fields(
+        device_id,
+        {
+            "tamper_suspected": False,
+            "tamper_flags": [],
+            "tamper_cleared_at": datetime.now(timezone.utc),
         },
     )

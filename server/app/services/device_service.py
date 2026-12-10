@@ -10,12 +10,14 @@ from pymongo.errors import DuplicateKeyError
 
 from app.models.db import get_db
 from app.models.device import (
+    clear_device_tamper_flags,
     create_device_record,
     find_device_by_id,
     hash_api_key,
     query_devices,
     update_device_fields,
 )
+from app.models.indexes import ensure_indexes
 from app.models.lab import find_lab_by_code
 from app.security.validators import ValidationError, require_string, validate_choice
 from app.services.audit_service import log_event
@@ -324,3 +326,142 @@ def soft_delete_device(
         ip=ip_address,
         outcome="success",
     )
+
+
+def _parse_semver(version_str: str | None) -> tuple[int, ...]:
+    """Parse dotted numeric version strings for comparison."""
+    if not version_str:
+        return (0,)
+    parts: list[int] = []
+    for token in str(version_str).strip().split("."):
+        digits = "".join(ch for ch in token if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts) or (0,)
+
+
+def get_system_retention_and_version_settings() -> dict[str, Any]:
+    """Read activity_retention_days and min_agent_version from settings."""
+    db = get_db()
+    ret_doc = db["settings"].find_one({"key": "activity_retention_days"})
+    ver_doc = db["settings"].find_one({"key": "min_agent_version"})
+    retention_days = (
+        int(ret_doc["value"])
+        if ret_doc and isinstance(ret_doc.get("value"), int)
+        else 30
+    )
+    min_version = (
+        str(ver_doc["value"])
+        if ver_doc and isinstance(ver_doc.get("value"), str) and ver_doc["value"].strip()
+        else "1.0.0"
+    )
+    return {"activity_retention_days": retention_days, "min_agent_version": min_version}
+
+
+def update_system_retention_and_version_settings(
+    *,
+    retention_days: Any,
+    min_agent_version: Any,
+    actor_user: dict[str, Any],
+    ip_address: str | None = None,
+) -> dict[str, Any]:
+    """Validate and save retention days (7-365) and min_agent_version, updating TTL index."""
+    try:
+        days_int = int(retention_days)
+    except (TypeError, ValueError) as exc:
+        raise ValidationError("Retention days must be an integer between 7 and 365.") from exc
+    if not (7 <= days_int <= 365):
+        raise ValidationError("Retention days must be between 7 and 365.")
+
+    clean_ver = require_string(min_agent_version, "min_agent_version", min_len=1, max_len=32)
+    if not re.fullmatch(r"\d+(\.\d+){0,2}", clean_ver):
+        raise ValidationError("Minimum agent version must look like 1.0.0.")
+
+    db = get_db()
+    now = datetime.now(timezone.utc)
+    db["settings"].update_one(
+        {"key": "activity_retention_days"},
+        {"$set": {"key": "activity_retention_days", "value": days_int, "updated_at": now}},
+        upsert=True,
+    )
+    db["settings"].update_one(
+        {"key": "min_agent_version"},
+        {"$set": {"key": "min_agent_version", "value": clean_ver, "updated_at": now}},
+        upsert=True,
+    )
+    ensure_indexes(db=db, activity_retention_days=days_int)
+
+    log_event(
+        actor_id=actor_user.get("_id"),
+        action="settings_updated",
+        target="retention_and_agent_version",
+        ip=ip_address,
+        outcome="success",
+        details={"activity_retention_days": days_int, "min_agent_version": clean_ver},
+    )
+    return {"activity_retention_days": days_int, "min_agent_version": clean_ver}
+
+
+def compute_device_health(device: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
+    """Compute overall device health state and telemetry summary from real data."""
+    sys_cfg = get_system_retention_and_version_settings()
+    min_ver = sys_cfg["min_agent_version"]
+
+    tamper_flags = list(device.get("tamper_flags") or [])
+    tamper_suspected = bool(device.get("tamper_suspected") or tamper_flags)
+    online_status = compute_online_status(device, now=now)
+    agent_version = device.get("agent_version")
+
+    if tamper_suspected:
+        health_state = "tamper_suspected"
+    elif online_status != "online":
+        health_state = "stale"
+    elif agent_version and _parse_semver(agent_version) < _parse_semver(min_ver):
+        health_state = "outdated_version"
+    else:
+        health_state = "healthy"
+
+    last_seen = device.get("last_seen_at")
+    last_event = device.get("last_event")
+    last_event_out = None
+    if isinstance(last_event, dict):
+        ts = last_event.get("timestamp")
+        last_event_out = {
+            "type": last_event.get("type"),
+            "detail": last_event.get("detail"),
+            "timestamp": ts.strftime("%Y-%m-%dT%H:%M:%SZ") if isinstance(ts, datetime) else None,
+        }
+
+    return {
+        "health_state": health_state,
+        "online_status": online_status,
+        "agent_version": agent_version,
+        "min_expected_version": min_ver,
+        "last_seen_at": last_seen.strftime("%Y-%m-%dT%H:%M:%SZ") if isinstance(last_seen, datetime) else None,
+        "last_event": last_event_out,
+        "tamper_suspected": tamper_suspected,
+        "tamper_flags": tamper_flags,
+        "queue_lag_seconds": device.get("queue_lag_seconds"),
+    }
+
+
+def clear_device_tamper(
+    device_id: str,
+    *,
+    actor_user: dict[str, Any],
+    ip_address: str | None = None,
+) -> dict[str, Any]:
+    """Clear tamper flags on a device and record an audit entry."""
+    existing = get_device_for_user(device_id, actor_user)
+    updated = clear_device_tamper_flags(existing["device_id"])
+    if updated is None:
+        raise ValidationError("Device not found.")
+
+    log_event(
+        actor_id=actor_user.get("_id"),
+        action="device_tamper_cleared",
+        target=existing["device_id"],
+        ip=ip_address,
+        outcome="success",
+    )
+    updated.pop("api_key_hash", None)
+    return updated

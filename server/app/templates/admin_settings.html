@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}System Settings - Smart Campus Shield AI{% endblock %}
+{% block breadcrumb %}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Settings</li>
+  </ol>
+</nav>
+{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-md-8 col-lg-6">
+    <div class="scs-card p-4">
+      <h1 class="h4 fw-bold mb-3">Data Retention &amp; Agent Health Settings</h1>
+      {% if error %}
+        <div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>
+      {% endif %}
+      {% if message %}
+        <div class="alert alert-success py-2 small" role="alert">{{ message }}</div>
+      {% endif %}
+      <form method="post" action="{{ url_for('devices.admin_settings') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="mb-3">
+          <label for="retention-days" class="form-label">Activity Retention (Days)</label>
+          <input id="retention-days" name="activity_retention_days" type="number" min="7" max="365"
+                 class="form-control" value="{{ cfg.activity_retention_days }}" required />
+          <div class="form-text">
+            Raw activity samples expire automatically via MongoDB TTL index after this period (7–365 days) to keep storage bounded while preserving incidents and audit logs.
+          </div>
+        </div>
+        <div class="mb-3">
+          <label for="min-agent-ver" class="form-label">Minimum Expected Agent Version</label>
+          <input id="min-agent-ver" name="min_agent_version" type="text"
+                 class="form-control" value="{{ cfg.min_agent_version }}" required />
+          <div class="form-text">Devices reporting an older version are marked <code>outdated_version</code>.</div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Save Settings</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

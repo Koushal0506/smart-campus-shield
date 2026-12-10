@@ -88,7 +88,7 @@ def _register_context_processors(app: Flask) -> None:
             if role_has_permission(role, "audit.view"):
                 nav_items.append({"label": "Audit Logs", "url": "#", "enabled": False})
             if role_has_permission(role, "settings.manage"):
-                nav_items.append({"label": "Settings", "url": "#", "enabled": False})
+                nav_items.append({"label": "Settings", "url": "/admin/settings", "enabled": True})
             nav_items.append({"label": "Change Password", "url": "/change-password", "enabled": True})
 
         return {

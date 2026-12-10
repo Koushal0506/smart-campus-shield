@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from flask import current_app
+import os
+from flask import current_app, has_app_context
 from pymongo import ASCENDING, DESCENDING
 from pymongo.database import Database
 
@@ -17,7 +18,13 @@ def ensure_indexes(
     target_db = db if db is not None else get_db()
 
     if activity_retention_days is None:
-        retention_days = int(current_app.config.get("ACTIVITY_RETENTION_DAYS", 30))
+        setting_doc = target_db["settings"].find_one({"key": "activity_retention_days"})
+        if setting_doc and isinstance(setting_doc.get("value"), int):
+            retention_days = setting_doc["value"]
+        elif has_app_context():
+            retention_days = int(current_app.config.get("ACTIVITY_RETENTION_DAYS", 30))
+        else:
+            retention_days = int(os.environ.get("ACTIVITY_RETENTION_DAYS", 30))
     else:
         retention_days = int(activity_retention_days)
 
@@ -76,13 +83,39 @@ def ensure_indexes(
         )
     )
 
-    # Activity: fast per-device time-range queries + configurable TTL retention.
+    # Activity: fast per-device, per-lab, and per-domain time-range queries + idempotency + TTL.
     created.append(
         target_db["activity"].create_index(
             [("device_id", ASCENDING), ("timestamp", DESCENDING)],
             name="idx_activity_device_ts",
         )
     )
+    created.append(
+        target_db["activity"].create_index(
+            [("lab_code", ASCENDING), ("timestamp", DESCENDING)],
+            name="idx_activity_lab_ts",
+        )
+    )
+    created.append(
+        target_db["activity"].create_index(
+            [("domain", ASCENDING), ("timestamp", DESCENDING)],
+            name="idx_activity_domain_ts",
+        )
+    )
+    created.append(
+        target_db["activity"].create_index(
+            [("idempotency_key", ASCENDING)],
+            unique=True,
+            sparse=True,
+            name="uniq_activity_idempotency",
+        )
+    )
+    existing_act_indexes = target_db["activity"].index_information()
+    if (
+        "ttl_activity_timestamp" in existing_act_indexes
+        and existing_act_indexes["ttl_activity_timestamp"].get("expireAfterSeconds") != activity_ttl_seconds
+    ):
+        target_db["activity"].drop_index("ttl_activity_timestamp")
     created.append(
         target_db["activity"].create_index(
             [("timestamp", ASCENDING)],

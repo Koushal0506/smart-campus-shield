@@ -10,8 +10,14 @@ from flask import current_app
 from pymongo import ASCENDING
 
 from app.models.db import get_db
-from app.models.device import flag_device_tamper, update_device_heartbeat
+from app.models.device import flag_device_tamper, record_device_event_state, update_device_heartbeat, update_device_queue_lag
 from app.security.validators import ValidationError, require_string, validate_choice
+from app.services.activity_service import (
+    assert_no_unknown_sample_fields,
+    bulk_store_activity,
+    compute_idempotency_key,
+    extract_registrable_domain,
+)
 
 _ALLOWED_EVENT_TYPES = ("agent_started", "agent_stopping", "tamper_suspected", "lock_overridden")
 _ALLOWED_RESULT_STATUSES = ("done", "failed")
@@ -115,6 +121,7 @@ def validate_activity_samples(payload: Any, device: dict[str, Any]) -> list[dict
     for item in samples:
         if not isinstance(item, dict):
             raise ValidationError("Each activity sample must be a JSON object.")
+        assert_no_unknown_sample_fields(item)
 
         ts = parse_utc_timestamp(item.get("timestamp"), "timestamp")
         app_name = require_string(item.get("app_name"), "app_name", min_len=1, max_len=128)
@@ -131,6 +138,7 @@ def validate_activity_samples(payload: Any, device: dict[str, Any]) -> list[dict
             else None
         )
         url = strip_url_query(item.get("url"))
+        registrable_domain = extract_registrable_domain(domain)
 
         interval = item.get("interval_seconds")
         if isinstance(interval, bool) or not isinstance(interval, int) or not (1 <= interval <= 300):
@@ -140,23 +148,27 @@ def validate_activity_samples(payload: Any, device: dict[str, Any]) -> list[dict
             {
                 "device_id": device["device_id"],
                 "lab_code": device.get("lab_code", ""),
+                "branch": device.get("branch", ""),
+                "section": device.get("section", ""),
                 "timestamp": ts,
                 "app_name": app_name,
                 "window_title": window_title,
                 "domain": domain,
+                "registrable_domain": registrable_domain,
                 "url": url,
                 "interval_seconds": interval,
+                "idempotency_key": compute_idempotency_key(device["device_id"], ts, app_name),
             }
         )
     return cleaned
 
 
 def store_activity_samples(samples: list[dict[str, Any]]) -> int:
-    """Persist validated activity samples and return the accepted count."""
-    if not samples:
-        return 0
-    result = get_db()["activity"].insert_many(samples)
-    return len(result.inserted_ids)
+    """Persist validated activity samples idempotently and update device queue-lag."""
+    inserted, latest_lag = bulk_store_activity(samples)
+    if samples and latest_lag is not None:
+        update_device_queue_lag(samples[0]["device_id"], latest_lag)
+    return inserted
 
 
 def process_agent_event(device: dict[str, Any], payload: Any) -> None:
@@ -177,8 +189,9 @@ def process_agent_event(device: dict[str, Any], payload: Any) -> None:
             "received_at": datetime.now(timezone.utc),
         }
     )
-    if event_type == "tamper_suspected":
-        flag_device_tamper(device["device_id"], ts)
+    record_device_event_state(device["device_id"], event_type, detail, ts)
+    if event_type in {"tamper_suspected", "lock_overridden"}:
+        flag_device_tamper(device["device_id"], ts, flag_name=event_type)
 
 
 def fetch_and_deliver_commands(device_id: str) -> list[dict[str, Any]]:

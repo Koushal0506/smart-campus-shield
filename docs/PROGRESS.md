@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 5 & Phase 6 — Device Registration/Management & Secure Agent API (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 7 — Activity Storage and Device Health (`Implemented, awaiting verification`)
 - **API Contract Version:** `v2 (frozen)`
 - **Integration Status:** Not started (scheduled for Phase 23)
 - **Deployment Status:** Not deployed (local foundation only)
-- **Next Task:** Verify Phases 5 & 6 (`flask ensure-indexes`, `/labs`, `/devices`, one-time API key, `agent_simulator.py`, `pytest`), then begin **Phase 7: Rule-Based Detection Engine & Risk Scoring**.
+- **Next Task:** Verify Phase 7 (`/devices/<id>` Health Panel & Activity tab, `/admin/settings` retention, `pytest`), then begin **Phase 8: Rule-Based Detection Engine & Risk Scoring**.
 
 ---
 
@@ -25,7 +25,7 @@
 | **Phase 4** | Professional Frontend and Dashboard Shell | **Implemented, awaiting verification** |
 | **Phase 5** | Device Registration and Management (Labs, Devices, One-Time Keys) | **Implemented, awaiting verification** |
 | **Phase 6** | Secure Agent API (Contract v2) and Simulator | **Implemented, awaiting verification** |
-| **Phase 7** | Incident Deduplication, Cooldown & Risk Scoring (0–100) | Pending |
+| **Phase 7** | Activity Storage, Privacy Guard, Device Health & Retention | **Implemented, awaiting verification** |
 | **Phase 8** | AI Dataset Preparation, TF-IDF + Logistic Regression Classifier | Pending |
 | **Phase 9** | IsolationForest Anomaly Detection & Model Evaluation Metrics | Pending |
 | **Phase 10** | Timetable Upload, Tesseract/PyMuPDF OCR & Admin Approval Flow | Pending |
@@ -65,6 +65,7 @@
 - SOC frontend design system (`static/css/app.css`, `static/js/app.js`, vendored Bootstrap 5 & Chart.js), reusable Jinja macros, role-aware sidebar navigation, and real-data dashboard shells (`server/app/services/dashboard_service.py`, `server/app/routes/dashboard.py`)
 - Frozen Contract v2 Agent API (`server/app/routes/agent_api.py`, `server/app/security/agent_auth.py`, `server/app/services/agent_service.py`, `server/app/models/device.py`) and simulator (`tools/agent_simulator.py`)
 - Lab & Device Registration, one-time API key display/regeneration, 30s online/offline status, RBAC lab scoping, and real dashboard device counts (`server/app/models/lab.py`, `server/app/services/lab_service.py`, `server/app/services/device_service.py`, `server/app/routes/devices.py`)
+- Activity normalization, privacy guard, idempotent bulk storage, compound/TTL indexes, device health states (`healthy`/`stale`/`tamper_suspected`/`outdated_version`), `/api/devices/<id>/*` read APIs, and `/admin/settings` retention (`server/app/services/activity_service.py`)
 
 ---
 
@@ -99,3 +100,4 @@
 | 2026-12-10 | Phase 4 | Vendored Bootstrap 5 & Chart.js locally, created SOC CSS/JS design system, reusable component macros, restyled auth/admin/error templates, implemented role-aware sidebar & real-data dashboard shells/APIs (`/admin/dashboard`, `/faculty/dashboard`, `/lab/dashboard`, `/api/dashboard/*`), `docs/UI_CHECKLIST.md`, and Phase 4 `pytest` suite. Set Phase 4 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 6 | Implemented Contract v2 `/api/agent/*` blueprint (`heartbeat`, `activity`, `event`, `commands`, `commands/<id>/result`), constant-time SHA-256 device API key auth (`agent_auth.py`), explicit CSRF exemption, strict payload validation + query stripping, `device_events` logging, `tools/agent_simulator.py`, and Phase 6 `pytest` suite. Set Phase 6 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 5 | Implemented Labs CRUD, Device registration (`SCS-...`), one-time `secrets.token_urlsafe(32)` API key display/regeneration (HMAC-SHA256/SHA-256), edit/deactivate/soft-delete, 30s online/offline status, paginated/filtered `/devices` UI, role/lab-scoped RBAC, real dashboard device counts, and Phase 5 `pytest` suite. Set Phase 5 status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-10 | Phase 7 | Finalized idempotent activity bulk storage (`ordered=False`), domain/registrable-domain normalization, strict privacy guard, `(lab_code, timestamp)` & `(domain, timestamp)` indexes, configurable 7–365d TTL retention (`/admin/settings`), device health computation + tamper clear, `/api/devices/<id>/activity|top|health` APIs, Device Detail Health & Activity UI, and Phase 7 `pytest` + `explain()` suite. Set Phase 7 status to `Implemented, awaiting verification`. | Senior Software Architect |
