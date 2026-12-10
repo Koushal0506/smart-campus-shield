@@ -1,0 +1,55 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment variables (never commit real secrets)
+.env
+.env.*
+!.env.example
+!server/.env.example
+
+# Uploaded files (keep directory placeholder)
+server/uploads/*
+!server/uploads/.gitkeep
+
+# Trained ML artifacts
+server/ml_models/*.joblib
+
+# Logs
+*.log
+logs/
+
+# IDE and editor folders
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Testing and coverage caches
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# PyInstaller packaging outputs
+build/
+dist/
+*.spec
+
+# MongoDB dumps and local data
+dump/
+*.bson
+data/db/

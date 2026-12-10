@@ -1,0 +1,89 @@
+# Development Progress Tracker — Smart Campus Shield AI
+
+## Current Status Summary
+- **Active Phase:** Phase 1 — Project Foundation, Governance Documentation and Architecture (`Implemented, awaiting verification`)
+- **API Contract Version:** `v2 (frozen)`
+- **Integration Status:** Not started (scheduled for Phase 23)
+- **Deployment Status:** Not deployed (local foundation only)
+- **Next Task:** Verify Phase 1 deliverables, install dependencies in local virtual environments, and begin **Phase 2: Server Configuration, Database Connection & Core Models**.
+
+---
+
+## Completed Phases
+*(None yet — Phase 1 is Implemented, awaiting verification.)*
+
+---
+
+## Phase Status Overview (25 Phases)
+
+### Foundation & Part 1 — Central Server (Laptop 1)
+| Phase | Name | Status |
+| :--- | :--- | :--- |
+| **Phase 1** | Project Foundation, Governance Documentation and Architecture | **Implemented, awaiting verification** |
+| **Phase 2** | Server Configuration, Database Connection & Core Models | Pending |
+| **Phase 3** | Authentication, Argon2id Hashing, Sessions & RBAC | Pending |
+| **Phase 4** | Lab & Device Registration + Hashed Device API Key Onboarding | Pending |
+| **Phase 5** | Frozen Agent API Endpoints (Heartbeat, Activity, Event, Commands) | Pending |
+| **Phase 6** | Rule-Based Detection Engine & 2-Minute Continuous Activity Rule | Pending |
+| **Phase 7** | Incident Deduplication, Cooldown & Risk Scoring (0–100) | Pending |
+| **Phase 8** | AI Dataset Preparation, TF-IDF + Logistic Regression Classifier | Pending |
+| **Phase 9** | IsolationForest Anomaly Detection & Model Evaluation Metrics | Pending |
+| **Phase 10** | Timetable Upload, Tesseract/PyMuPDF OCR & Admin Approval Flow | Pending |
+| **Phase 11** | Timetable-Based Faculty Identification & Fallback Logic | Pending |
+| **Phase 12** | SMTP Email Notification Service & Delivery Logging | Pending |
+| **Phase 13** | Real-Time Dashboard (Bootstrap 5, Chart.js, Flask-SocketIO) | Pending |
+| **Phase 14** | Device Command Lifecycle, RBAC Finalization & Audit Logs | Pending |
+| **Phase 15** | PDF/CSV Report Generation (`reportlab`) & Admin Settings UI | Pending |
+
+### Part 2 — Windows Agent + Chrome Extension (Laptop 2)
+| Phase | Name | Status |
+| :--- | :--- | :--- |
+| **Phase 16** | Agent Project Setup, Visible Consent Notice & Tray UI (`pystray`) | Pending |
+| **Phase 17** | DPAPI-Protected Configuration & Device Onboarding Client | Pending |
+| **Phase 18** | Activity Collector (`psutil` + `pywin32` Window Title Trimming) | Pending |
+| **Phase 19** | Offline SQLite Queue, Heartbeat & Retry/Backoff Client | Pending |
+| **Phase 20** | Localhost Bridge (`127.0.0.1`) & Chrome Manifest V3 Extension | Pending |
+| **Phase 21** | Command Executor (6 Whitelisted Commands) & Soft-Lock Overlay | Pending |
+| **Phase 22** | Transparent Tamper Detection & PyInstaller Windows Packaging | Pending |
+
+### Integration, Hardening & Academic Delivery
+| Phase | Name | Status |
+| :--- | :--- | :--- |
+| **Phase 23** | End-to-End Two-Laptop LAN Integration & Contract v2 Verification | Pending |
+| **Phase 24** | Security Audit (`pip-audit`, RBAC, Input Validation, Regression Tests) | Pending |
+| **Phase 25** | Final Documentation, Demo Script & Project Guide Handover | Pending |
+
+---
+
+## Working Modules
+- Repository scaffold (`smart-campus-shield/`)
+- Governance and architecture documentation (`docs/PROJECT_RULES.md`, `docs/ARCHITECTURE.md`, `docs/API_CONTRACT.md`, `docs/PROGRESS.md`)
+- Environment template (`server/.env.example`) and Git ignore rules (`.gitignore`)
+
+---
+
+## Modules Requiring Testing
+- `server/requirements.txt` and `agent/requirements.txt` installation in clean Python 3.11+ virtual environments (user verification step for Phase 1).
+
+---
+
+## Known Bugs
+- None reported yet (no application code written in Phase 1).
+
+---
+
+## Architecture Decisions (Initial List)
+1. **Monorepo with Independent Components:** Server (Laptop 1) and Agent + Extension (Laptop 2) live in `server/` and `agent/` and integrate exclusively via `docs/API_CONTRACT.md` (v2 frozen).
+2. **Agent-Initiated Outbound Communication Only:** The server never connects into the college LAN; agents poll and push outbound.
+3. **Localhost-Only Browser Bridge:** Chrome MV3 extension communicates only with `127.0.0.1` using a shared local token.
+4. **Password Hashing with `argon2-cffi`:** Chosen over `bcrypt` for Argon2id memory-hard resistance against GPU/ASIC cracking, aligning with OWASP recommendations.
+5. **Rules Before AI:** Deterministic policy rules (including the 2-minute continuous restricted-activity rule) execute before TF-IDF + Logistic Regression and IsolationForest models.
+6. **Strict 6-Command Whitelist:** Only `warn`, `kill_process`, `lock`, `unlock`, `block_domain`, and `unblock_domain` are permitted; arbitrary shell execution is prohibited.
+
+---
+
+## Change Log
+
+| Date | Phase | Change | Author |
+| :--- | :--- | :--- | :--- |
+| 2026-12-10 | Phase 1 | Created monorepo scaffold, `.gitignore`, `.env.example`, `requirements.txt` files, `README.md`, and all four governing docs (`PROJECT_RULES.md`, `ARCHITECTURE.md`, `API_CONTRACT.md`, `PROGRESS.md`). Set Phase 1 status to `Implemented, awaiting verification`. | Senior Software Architect |
