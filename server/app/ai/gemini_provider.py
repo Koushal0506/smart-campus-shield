@@ -40,7 +40,7 @@ _FORBIDDEN_INPUT_KEYS = frozenset(
 )
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _URL_QUERY_RE = re.compile(r"(https?://[^\s?#]+)[?#]\S*")
-_API_KEY_LEAK_RE = re.compile(r"AIza[0-9A-Za-z\-_]{20,}")
+_API_KEY_LEAK_RE = re.compile(r"(?:AIza[0-9A-Za-z\-_]{20,}|gsk_[0-9A-Za-z]{20,})")
 
 
 def _sanitize_text(value: Any, *, max_len: int = 160) -> str:

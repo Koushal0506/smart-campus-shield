@@ -12,6 +12,7 @@ from typing import Any, Callable
 
 from app.ai.anomaly import evaluate_device_anomaly
 from app.ai.gemini_provider import GeminiProvider, get_gemini_provider
+from app.ai.groq_provider import GroqProvider, get_groq_provider
 from app.ai.llm_explainer import explain_incident_optional
 from app.ai.title_analyzer import analyze_title_and_domain
 
@@ -44,6 +45,7 @@ class AIOrchestrator:
         cache_max_size: int = 256,
         llm_fn: Callable[..., str | None] = explain_incident_optional,
         gemini_provider: GeminiProvider | None = None,
+        groq_provider: GroqProvider | None = None,
     ) -> None:
         self.enabled_providers: dict[str, bool] = {
             "local_ml": True,
@@ -59,6 +61,7 @@ class AIOrchestrator:
         self.fallback_llm = fallback_llm
         self._llm_fn = llm_fn
         self._gemini = gemini_provider or get_gemini_provider()
+        self._groq = groq_provider or get_groq_provider()
         self._cache_max_size = max(16, int(cache_max_size))
         self._cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._lock = threading.Lock()
@@ -235,12 +238,30 @@ class AIOrchestrator:
             "fallback_used": llm_text is None,
         }
 
-    def _should_use_gemini(self, payload: dict[str, Any]) -> bool:
-        if not self.enabled_providers.get("gemini", True):
-            return False
-        if payload.get("use_gemini") is False:
-            return False
-        return self._gemini.is_configured()
+    def _dispatch_external_text(self, method_name: str, payload: dict[str, Any]) -> tuple[str | None, str | None]:
+        """Try configured & enabled external LLM providers (primary -> fallback -> available)."""
+        requested = str(payload.get("llm_provider") or "").strip().lower()
+        candidates: list[str] = []
+        for name in (requested, self.primary_llm, self.fallback_llm, "gemini", "groq"):
+            if name in {"gemini", "groq"} and name not in candidates:
+                candidates.append(name)
+
+        providers = {"gemini": self._gemini, "groq": self._groq}
+        for name in candidates:
+            if not self.enabled_providers.get(name, True):
+                continue
+            if payload.get(f"use_{name}") is False:
+                continue
+            prov = providers[name]
+            if not prov.is_configured():
+                continue
+            try:
+                text = getattr(prov, method_name)(payload)
+                if text:
+                    return text, name
+            except Exception as exc:
+                _LOGGER.warning("External provider %s failed (%s); trying fallback.", name, exc.__class__.__name__)
+        return None, None
 
     def _handle_summarize_report(self, payload: dict[str, Any]) -> dict[str, Any]:
         title = str(payload.get("title") or "Report")
@@ -251,18 +272,16 @@ class AIOrchestrator:
             f"{title}: {total_inc} incident(s) across {row_count} row(s) "
             f"({summary.get('window_start', 'N/A')} to {summary.get('window_end', 'N/A')})."
         )
-        if self._should_use_gemini(payload):
-            gem_text = self._gemini.summarize_security_report(payload)
-            if gem_text:
-                return {"ok": True, "provider": "gemini", "summary_text": gem_text, "fallback_used": False}
+        ext_text, ext_prov = self._dispatch_external_text("summarize_security_report", payload)
+        if ext_text and ext_prov:
+            return {"ok": True, "provider": ext_prov, "summary_text": ext_text, "fallback_used": False}
         return {"ok": True, "provider": "local_summary", "summary_text": fallback_text, "fallback_used": True}
 
     def _handle_pattern_summary(self, payload: dict[str, Any]) -> dict[str, Any]:
         patterns = list(payload.get("patterns") or [])
-        if self._should_use_gemini(payload):
-            gem_text = self._gemini.summarize_activity_patterns(payload)
-            if gem_text:
-                return {"ok": True, "provider": "gemini", "summary_text": gem_text, "fallback_used": False}
+        ext_text, ext_prov = self._dispatch_external_text("summarize_activity_patterns", payload)
+        if ext_text and ext_prov:
+            return {"ok": True, "provider": ext_prov, "summary_text": ext_text, "fallback_used": False}
         if not patterns:
             fallback_text = "No recurring suspicious activity patterns observed."
         else:
@@ -274,10 +293,9 @@ class AIOrchestrator:
         return {"ok": True, "provider": "local_summary", "summary_text": fallback_text, "fallback_used": True}
 
     def _handle_admin_recommendations(self, payload: dict[str, Any]) -> dict[str, Any]:
-        if self._should_use_gemini(payload):
-            gem_text = self._gemini.recommend_admin_actions(payload)
-            if gem_text:
-                return {"ok": True, "provider": "gemini", "recommendations": gem_text, "fallback_used": False}
+        ext_text, ext_prov = self._dispatch_external_text("recommend_admin_actions", payload)
+        if ext_text and ext_prov:
+            return {"ok": True, "provider": ext_prov, "recommendations": ext_text, "fallback_used": False}
         category = str(payload.get("category") or "policy")
         fallback_text = (
             f"Review {category} policy rules, verify active lab timetable assignments, "
@@ -295,10 +313,9 @@ class AIOrchestrator:
         stats = payload.get("stats") or {}
         if not question:
             return {"ok": True, "provider": "local_qa", "answer": "Please provide a question.", "fallback_used": True}
-        if self._should_use_gemini(payload):
-            gem_text = self._gemini.answer_admin_question(payload)
-            if gem_text:
-                return {"ok": True, "provider": "gemini", "answer": gem_text, "fallback_used": False}
+        ext_text, ext_prov = self._dispatch_external_text("answer_admin_question", payload)
+        if ext_text and ext_prov:
+            return {"ok": True, "provider": ext_prov, "answer": ext_text, "fallback_used": False}
         answer = (
             f"Current system snapshot: {stats.get('total_computers', 0)} computers "
             f"({stats.get('online_computers', 0)} online), {stats.get('active_incidents', 0)} active incidents."

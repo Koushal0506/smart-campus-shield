@@ -93,6 +93,11 @@ class BaseConfig:
     GEMINI_API_KEY: str = os.environ.get("GEMINI_API_KEY", "")
     GEMINI_MODEL: str = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
     GEMINI_TIMEOUT_SECONDS: int = _as_int(os.environ.get("GEMINI_TIMEOUT_SECONDS"), 10)
+
+    # Optional Groq AI provider
+    GROQ_API_KEY: str = os.environ.get("GROQ_API_KEY", "")
+    GROQ_MODEL: str = os.environ.get("GROQ_MODEL", "llama-3.1-8b-instant")
+    GROQ_TIMEOUT_SECONDS: int = _as_int(os.environ.get("GROQ_TIMEOUT_SECONDS"), 10)
     OCR_TIMEOUT_SECONDS: int = _as_int(os.environ.get("OCR_TIMEOUT_SECONDS"), 60)
     TESSERACT_CMD: str = os.environ.get("TESSERACT_CMD", "")
 
