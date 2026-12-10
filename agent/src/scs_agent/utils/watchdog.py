@@ -73,7 +73,8 @@ def run_watchdog_loop(
     configure_agent_logging(get_logs_dir(base_dir))
 
     def _default_spawn() -> int:
-        proc = subprocess.run([sys.executable, "-m", "scs_agent"], check=False)
+        cmd = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "scs_agent"]
+        proc = subprocess.run(cmd, check=False)
         return int(proc.returncode)
 
     runner = spawn_fn or _default_spawn

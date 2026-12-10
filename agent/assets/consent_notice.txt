@@ -1,0 +1,9 @@
+SMART CAMPUS SHIELD AI — AUTHORIZED LAB MONITORING NOTICE (v1.0)
+
+This college-owned lab workstation is monitored in the logged-in user session
+for academic integrity, campus cybersecurity, and authorized lab management.
+
+Collected: Device ID, hostname, local IP, Windows username, foreground process name,
+trimmed window title (<=200 chars), usage duration, and sanitized browser domain/URL path.
+
+Never Collected: Keystrokes, screenshots, clipboard, files, passwords, cookies, or private messages.

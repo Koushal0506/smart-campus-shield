@@ -48,6 +48,7 @@ coverage.xml
 build/
 dist/
 *.spec
+!agent/scripts/scs_agent.spec
 
 # MongoDB dumps and local data
 dump/
