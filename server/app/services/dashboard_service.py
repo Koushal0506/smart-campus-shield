@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import json
+from pathlib import Path
 from typing import Any
 from pymongo import ASCENDING, DESCENDING
 from pymongo.database import Database
 
+from app.ai.orchestrator import get_ai_orchestrator
 from app.models.db import get_db
 from app.services.device_service import compute_online_status
-from app.services.incident_service import list_incidents_filtered
+from app.services.incident_service import _scope_query_for_user, list_incidents_filtered
 from app.services.timetable_service import DAY_NAMES, get_active_entry, get_college_timezone
 
 
@@ -235,3 +238,184 @@ def get_live_feed_data(user: dict[str, Any], db: Database | None = None) -> dict
             }
         )
     return {"summary": summary, "incidents": incidents_out}
+
+
+def _load_classifier_status() -> dict[str, Any]:
+    """Read real local ML classifier metadata without fabricating accuracy."""
+    meta_path = Path(__file__).resolve().parent.parent.parent / "ml_models" / "classifier_meta.json"
+    if not meta_path.exists():
+        return {"trained": False, "version": "not_trained", "trained_at": None, "sample_count": 0}
+    try:
+        data = json.loads(meta_path.read_text(encoding="utf-8"))
+        return {
+            "trained": True,
+            "version": str(data.get("version") or "unknown"),
+            "trained_at": data.get("trained_at"),
+            "sample_count": int(data.get("sample_count") or 0),
+        }
+    except (OSError, ValueError, TypeError):
+        return {"trained": False, "version": "error_reading_meta", "trained_at": None, "sample_count": 0}
+
+
+def get_ai_insights(
+    user: dict[str, Any],
+    *,
+    db: Database | None = None,
+    orchestrator: Any | None = None,
+) -> dict[str, Any]:
+    """Build role-scoped AI insights from real MongoDB records and orchestrator status."""
+    role = str((user or {}).get("role") or "")
+    if role not in {"super_admin", "college_admin", "faculty"}:
+        raise PermissionError("AI Insights are available to administrators and faculty only.")
+
+    target_db = db if db is not None else get_db()
+    orch = orchestrator if orchestrator is not None else get_ai_orchestrator()
+    is_admin = role in {"super_admin", "college_admin"}
+
+    scope_q = _scope_query_for_user(user, target_db)
+    match_q = scope_q if scope_q else {}
+
+    # 1. Activity classification statistics (by detection source & average ML confidence)
+    source_rows = list(
+        target_db["incidents"].aggregate(
+            [
+                {"$match": match_q},
+                {
+                    "$group": {
+                        "_id": {"$ifNull": ["$source", "rule"]},
+                        "count": {"$sum": 1},
+                        "avg_conf": {"$avg": {"$ifNull": ["$ml_confidence", 0.0]}},
+                    }
+                },
+                {"$sort": {"count": -1}},
+            ]
+        )
+    )
+    classification_stats = [
+        {
+            "source": str(r["_id"]),
+            "count": int(r["count"]),
+            "avg_confidence": round(float(r.get("avg_conf") or 0.0), 2),
+        }
+        for r in source_rows
+    ]
+
+    # 2. Anomaly detection statistics
+    anomaly_q = (
+        {"$and": [match_q, {"$or": [{"anomaly_score": {"$gt": 0}}, {"source": "anomaly"}]}]}
+        if match_q
+        else {"$or": [{"anomaly_score": {"$gt": 0}}, {"source": "anomaly"}]}
+    )
+    anomaly_count = target_db["incidents"].count_documents(anomaly_q)
+    anomaly_agg = list(
+        target_db["incidents"].aggregate(
+            [
+                {"$match": anomaly_q},
+                {"$group": {"_id": None, "max_score": {"$max": "$anomaly_score"}, "avg_score": {"$avg": "$anomaly_score"}}},
+            ]
+        )
+    )
+    anomaly_stats = {
+        "flagged_count": int(anomaly_count),
+        "max_score": round(float(anomaly_agg[0].get("max_score") or 0.0), 3) if anomaly_agg else 0.0,
+        "avg_score": round(float(anomaly_agg[0].get("avg_score") or 0.0), 3) if anomaly_agg else 0.0,
+    }
+
+    # 3. Risk distribution
+    risk_dist = {"low": 0, "medium": 0, "high": 0, "critical": 0}
+    for inc in target_db["incidents"].find(match_q, {"risk_score": 1}):
+        score = int(inc.get("risk_score") or 0)
+        if score >= 90:
+            risk_dist["critical"] += 1
+        elif score >= 70:
+            risk_dist["high"] += 1
+        elif score >= 40:
+            risk_dist["medium"] += 1
+        else:
+            risk_dist["low"] += 1
+
+    # 4. Recent AI explanations & recommendations (scoped)
+    recent_ai = []
+    for inc in (
+        target_db["incidents"]
+        .find(
+            match_q,
+            {
+                "_id": 1,
+                "device_id": 1,
+                "category": 1,
+                "risk_score": 1,
+                "ai_explanation": 1,
+                "ai_next_steps": 1,
+                "ai_explanation_provider": 1,
+                "ai_explanation_status": 1,
+            },
+        )
+        .sort("created_at", DESCENDING)
+        .limit(5)
+    ):
+        recent_ai.append(
+            {
+                "incident_id": str(inc["_id"]),
+                "device_id": str(inc.get("device_id") or ""),
+                "category": str(inc.get("category") or ""),
+                "risk_score": int(inc.get("risk_score") or 0),
+                "explanation": str(inc.get("ai_explanation") or ""),
+                "recommendations": str(inc.get("ai_next_steps") or ""),
+                "provider": str(inc.get("ai_explanation_provider") or "none"),
+                "status": str(inc.get("ai_explanation_status") or "not_requested"),
+            }
+        )
+
+    # 5. Model status, Gemini & Groq availability
+    avail = orch.get_provider_availability()
+    model_status = _load_classifier_status()
+
+    # 6. Admin-only AI report history and AI processing errors
+    report_history: list[dict[str, Any]] = []
+    processing_errors: list[dict[str, Any]] = []
+    if is_admin:
+        for log in (
+            target_db["audit_logs"]
+            .find({"action": {"$in": ["report_exported_csv", "report_exported_pdf", "admin_assistant_query"]}})
+            .sort("created_at", DESCENDING)
+            .limit(5)
+        ):
+            ts = log.get("created_at")
+            report_history.append(
+                {
+                    "action": str(log.get("action") or ""),
+                    "target": str(log.get("target") or ""),
+                    "created_at": ts.strftime("%Y-%m-%d %H:%M UTC") if isinstance(ts, datetime) else "-",
+                }
+            )
+        for err_inc in (
+            target_db["incidents"]
+            .find({"ai_explanation_status": "failed"}, {"_id": 1, "device_id": 1, "category": 1, "updated_at": 1})
+            .sort("updated_at", DESCENDING)
+            .limit(5)
+        ):
+            ts = err_inc.get("updated_at")
+            processing_errors.append(
+                {
+                    "incident_id": str(err_inc["_id"]),
+                    "device_id": str(err_inc.get("device_id") or ""),
+                    "category": str(err_inc.get("category") or ""),
+                    "updated_at": ts.strftime("%Y-%m-%d %H:%M UTC") if isinstance(ts, datetime) else "-",
+                }
+            )
+
+    return {
+        "is_admin": is_admin,
+        "classification_stats": classification_stats,
+        "anomaly_stats": anomaly_stats,
+        "risk_distribution": risk_dist,
+        "recent_explanations": recent_ai,
+        "model_status": model_status,
+        "providers": {
+            "gemini": avail.get("gemini", {"available": False, "configured": False, "enabled": False}),
+            "groq": avail.get("groq", {"available": False, "configured": False, "enabled": False}),
+        },
+        "report_history": report_history,
+        "processing_errors": processing_errors,
+    }

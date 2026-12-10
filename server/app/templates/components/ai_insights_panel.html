@@ -1,0 +1,138 @@
+{% if ai_insights is defined %}
+<div class="scs-card p-3 mt-4" id="ai-insights-section">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+    <div>
+      <h2 class="h6 fw-bold mb-0">AI Insights <span class="badge text-bg-light border small ms-1">AI-Generated / Advisory</span></h2>
+      <div class="small text-muted">Computed from verified MongoDB records; external AI explanations never alter detection outcomes.</div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span id="ai-insights-state" class="badge text-bg-success">Loaded</span>
+      <button type="button" id="ai-insights-refresh" class="btn btn-outline-secondary btn-sm">Refresh</button>
+    </div>
+  </div>
+
+  <div id="ai-insights-error" class="alert alert-danger py-2 small d-none" role="alert"></div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-12 col-md-4">
+      <div class="border rounded p-2 h-100 small">
+        <div class="fw-bold mb-1">Model &amp; Provider Status</div>
+        <div>Local ML: <code>{{ ai_insights.model_status.version }}</code> ({% if ai_insights.model_status.trained %}Trained{% else %}Not trained{% endif %})</div>
+        <div>Gemini:
+          <span class="badge {% if ai_insights.providers.gemini.available %}text-bg-success{% else %}text-bg-warning{% endif %}">
+            {% if ai_insights.providers.gemini.available %}Available{% else %}Unavailable{% endif %}
+          </span>
+        </div>
+        <div>Groq:
+          <span class="badge {% if ai_insights.providers.groq.available %}text-bg-success{% else %}text-bg-warning{% endif %}">
+            {% if ai_insights.providers.groq.available %}Available{% else %}Unavailable{% endif %}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-md-4">
+      <div class="border rounded p-2 h-100 small">
+        <div class="fw-bold mb-1">Classification &amp; Anomaly Stats</div>
+        {% if ai_insights.classification_stats %}
+          {% for row in ai_insights.classification_stats %}
+            <div><code>{{ row.source }}</code>: {{ row.count }} (avg conf {{ row.avg_confidence }})</div>
+          {% endfor %}
+        {% else %}
+          <div class="text-muted">No classified incidents yet.</div>
+        {% endif %}
+        <div class="mt-1">Anomalies flagged: <strong>{{ ai_insights.anomaly_stats.flagged_count }}</strong> (max {{ ai_insights.anomaly_stats.max_score }})</div>
+      </div>
+    </div>
+
+    <div class="col-12 col-md-4">
+      <div class="border rounded p-2 h-100 small">
+        <div class="fw-bold mb-1">Risk Distribution</div>
+        <div>Critical (&ge;90): <strong>{{ ai_insights.risk_distribution.critical }}</strong></div>
+        <div>High (70&ndash;89): <strong>{{ ai_insights.risk_distribution.high }}</strong></div>
+        <div>Medium (40&ndash;69): <strong>{{ ai_insights.risk_distribution.medium }}</strong></div>
+        <div>Low (&lt;40): <strong>{{ ai_insights.risk_distribution.low }}</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-12 {% if ai_insights.is_admin %}col-lg-7{% endif %}">
+      <div class="border rounded p-2 h-100 small">
+        <div class="fw-bold mb-1">Recent AI Incident Explanations &amp; Recommendations</div>
+        {% if ai_insights.recent_explanations %}
+          <div class="table-responsive"><table class="table table-sm mb-0">
+            <thead><tr><th>Device</th><th>Category</th><th>Explanation &amp; Next Steps (AI Advisory)</th><th>Provider / Status</th></tr></thead>
+            <tbody>
+              {% for ex in ai_insights.recent_explanations %}
+              <tr>
+                <td><code>{{ ex.device_id }}</code></td>
+                <td>{{ ex.category }}</td>
+                <td>
+                  <div>{{ ex.explanation or "-" }}</div>
+                  {% if ex.recommendations %}<div class="text-muted">Next: {{ ex.recommendations }}</div>{% endif %}
+                </td>
+                <td><code>{{ ex.provider }}</code><br /><span class="text-muted">{{ ex.status }}</span></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table></div>
+        {% else %}
+          <div class="text-muted">No scoped incident explanations recorded yet.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if ai_insights.is_admin %}
+    <div class="col-12 col-lg-5">
+      <div class="border rounded p-2 h-100 small">
+        <div class="fw-bold mb-1">AI Report History &amp; Processing Errors</div>
+        <div class="mb-2">
+          <strong>Recent Report / Assistant Activity:</strong>
+          {% if ai_insights.report_history %}
+            <ul class="mb-1 ps-3">{% for h in ai_insights.report_history %}<li><code>{{ h.action }}</code> ({{ h.target }}) &middot; {{ h.created_at }}</li>{% endfor %}</ul>
+          {% else %}
+            <div class="text-muted">No report or assistant activity yet.</div>
+          {% endif %}
+        </div>
+        <div>
+          <strong>AI Processing Errors:</strong>
+          {% if ai_insights.processing_errors %}
+            <ul class="mb-0 ps-3 text-danger">{% for err in ai_insights.processing_errors %}<li><code>{{ err.device_id }}</code> ({{ err.category }}) &middot; {{ err.updated_at }}</li>{% endfor %}</ul>
+          {% else %}
+            <div class="text-success">0 failed AI explanation jobs.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+<script>
+(function () {
+  const btn = document.getElementById("ai-insights-refresh");
+  const stateBadge = document.getElementById("ai-insights-state");
+  const errBox = document.getElementById("ai-insights-error");
+  if (!btn) return;
+  btn.addEventListener("click", async () => {
+    stateBadge.className = "badge text-bg-info";
+    stateBadge.textContent = "Loading...";
+    errBox.classList.add("d-none");
+    try {
+      const resp = await fetch("/api/dashboard/ai-insights");
+      const payload = await resp.json();
+      if (!resp.ok || !payload.ok) {
+        throw new Error(payload.error || "Failed to refresh AI insights");
+      }
+      stateBadge.className = "badge text-bg-success";
+      stateBadge.textContent = "Updated";
+    } catch (e) {
+      stateBadge.className = "badge text-bg-danger";
+      stateBadge.textContent = "Error";
+      errBox.textContent = e.message || "Unable to load AI insights.";
+      errBox.classList.remove("d-none");
+    }
+  });
+})();
+</script>
+{% endif %}

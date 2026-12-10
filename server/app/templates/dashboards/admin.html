@@ -93,6 +93,7 @@
     <div id="assistant-facts" class="text-muted small"></div>
   </div>
 </div>
+{% include "components/ai_insights_panel.html" %}
 {% endblock %}
 {% block scripts_extra %}
 <script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>

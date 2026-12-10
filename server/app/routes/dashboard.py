@@ -12,6 +12,7 @@ from app.services.assistant_service import query_admin_assistant
 from app.services.dashboard_service import (
     get_admin_charts,
     get_admin_summary,
+    get_ai_insights,
     get_faculty_dashboard_data,
     get_lab_admin_dashboard_data,
     get_live_feed_data,
@@ -46,9 +47,11 @@ def index():
 def admin_dashboard():
     """Render the SOC admin dashboard with real MongoDB summary counts."""
     summary = get_admin_summary()
+    ai_insights = get_ai_insights(g.current_user)
     return render_template(
         "dashboards/admin.html",
         summary=summary,
+        ai_insights=ai_insights,
         smtp_configured=is_smtp_configured(),
     )
 
@@ -58,7 +61,8 @@ def admin_dashboard():
 def faculty_dashboard():
     """Render the faculty dashboard with real classes, lab computers, incidents, and activity."""
     data = get_faculty_dashboard_data(g.current_user)
-    return render_template("dashboards/faculty.html", data=data)
+    ai_insights = get_ai_insights(g.current_user)
+    return render_template("dashboards/faculty.html", data=data, ai_insights=ai_insights)
 
 
 @dashboard_bp.get("/lab/dashboard")
@@ -115,6 +119,18 @@ def api_dashboard_summary():
 def api_dashboard_charts():
     """Return real Chart.js datasets for admin dashboards."""
     return jsonify({"ok": True, "data": get_admin_charts()}), 200
+
+
+@dashboard_bp.get("/api/dashboard/ai-insights")
+@login_required_custom
+@limiter.limit("60 per minute")
+def api_dashboard_ai_insights():
+    """Return role-scoped AI insights with explicit authorization checks."""
+    try:
+        insights = get_ai_insights(g.current_user)
+        return jsonify({"ok": True, "data": insights}), 200
+    except PermissionError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 403
 
 
 @dashboard_bp.post("/api/admin/assistant")
