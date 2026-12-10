@@ -167,7 +167,7 @@ When an incident is created, the server converts the timestamp to the lab's loca
 
 ## 4. Planned MongoDB Collections
 
-Detailed document schemas and indexes will be defined in Phase 2. Planned collections:
+Detailed document schemas, types, indexes, and retention policies are defined in [docs/DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). Collections:
 
 | Collection | One-Line Purpose |
 | :--- | :--- |
@@ -178,12 +178,14 @@ Detailed document schemas and indexes will be defined in Phase 2. Planned collec
 | `incidents` | Stores detected policy/AI incidents, risk scores, cooldown metadata, and assigned responders. |
 | `commands` | Stores queued, delivered, and completed device control commands per workstation. |
 | `faculty` | Stores faculty profiles, department mappings, and notification email addresses. |
-| `timetables` | Stores OCR-extracted and human-approved lab class schedules. |
+| `timetables` | Stores OCR-extracted and human-approved lab class schedule documents. |
+| `timetable_entries` | Stores individual weekly schedule slots linked to an approved `timetables` record. |
 | `timetable_exceptions` | Stores approved schedule overrides, substitutions, and holiday cancellations. |
 | `email_logs` | Stores outbound SMTP notification attempts, recipients, and delivery status. |
 | `audit_logs` | Stores immutable security and administrative action records (logins, commands, approvals). |
 | `training_samples` | Stores labeled activity text samples used to train and evaluate the AI classifier. |
 | `settings` | Stores global platform settings such as polling intervals, cooldowns, and consent notice text. |
+| `login_attempts` | Stores recent login attempt records for brute-force protection and lockout tracking. |
 
 ---
 

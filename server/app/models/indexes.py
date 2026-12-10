@@ -1,0 +1,127 @@
+"""Idempotent MongoDB index creation for all core collections."""
+
+from __future__ import annotations
+
+from flask import current_app
+from pymongo import ASCENDING, DESCENDING
+from pymongo.database import Database
+
+from app.models.db import get_db
+
+
+def ensure_indexes(
+    db: Database | None = None,
+    activity_retention_days: int | None = None,
+) -> list[str]:
+    """Create all required MongoDB indexes idempotently and return index names."""
+    target_db = db if db is not None else get_db()
+
+    if activity_retention_days is None:
+        retention_days = int(current_app.config.get("ACTIVITY_RETENTION_DAYS", 30))
+    else:
+        retention_days = int(activity_retention_days)
+
+    if retention_days < 1:
+        raise ValueError("ACTIVITY_RETENTION_DAYS must be at least 1 day.")
+
+    activity_ttl_seconds = retention_days * 86400
+    created: list[str] = []
+
+    # Users: unique email and unique username for unambiguous authentication.
+    created.append(
+        target_db["users"].create_index(
+            [("email", ASCENDING)],
+            unique=True,
+            name="uniq_users_email",
+        )
+    )
+    created.append(
+        target_db["users"].create_index(
+            [("username", ASCENDING)],
+            unique=True,
+            name="uniq_users_username",
+        )
+    )
+
+    # Devices: permanent unique device_id used in X-Device-Id headers.
+    created.append(
+        target_db["devices"].create_index(
+            [("device_id", ASCENDING)],
+            unique=True,
+            name="uniq_devices_device_id",
+        )
+    )
+
+    # Labs: unique lab code for timetable and device assignment.
+    created.append(
+        target_db["labs"].create_index(
+            [("lab_code", ASCENDING)],
+            unique=True,
+            name="uniq_labs_lab_code",
+        )
+    )
+
+    # Activity: fast per-device time-range queries + configurable TTL retention.
+    created.append(
+        target_db["activity"].create_index(
+            [("device_id", ASCENDING), ("timestamp", DESCENDING)],
+            name="idx_activity_device_ts",
+        )
+    )
+    created.append(
+        target_db["activity"].create_index(
+            [("timestamp", ASCENDING)],
+            expireAfterSeconds=activity_ttl_seconds,
+            name="ttl_activity_timestamp",
+        )
+    )
+
+    # Incidents: dashboard filtering by status and recency.
+    created.append(
+        target_db["incidents"].create_index(
+            [("status", ASCENDING), ("created_at", DESCENDING)],
+            name="idx_incidents_status_created",
+        )
+    )
+
+    # Commands: fast agent polling for pending commands that have not expired.
+    created.append(
+        target_db["commands"].create_index(
+            [("device_id", ASCENDING), ("status", ASCENDING), ("expires_at", ASCENDING)],
+            name="idx_commands_device_status_exp",
+        )
+    )
+
+    # Audit logs: ordered chronologically; intentionally no short TTL for accountability.
+    created.append(
+        target_db["audit_logs"].create_index(
+            [("created_at", DESCENDING)],
+            name="idx_audit_logs_created_at",
+        )
+    )
+
+    # Settings: unique key lookup.
+    created.append(
+        target_db["settings"].create_index(
+            [("key", ASCENDING)],
+            unique=True,
+            name="uniq_settings_key",
+        )
+    )
+
+    # Login attempts: rate-limit / lockout lookup with 24-hour automatic cleanup.
+    created.append(
+        target_db["login_attempts"].create_index(
+            [("identifier", ASCENDING), ("timestamp", DESCENDING)],
+            name="idx_login_attempts_id_ts",
+        )
+    )
+    created.append(
+        target_db["login_attempts"].create_index(
+            [("timestamp", ASCENDING)],
+            expireAfterSeconds=86400,
+            name="ttl_login_attempts_ts",
+        )
+    )
+
+    return created
