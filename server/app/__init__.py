@@ -30,6 +30,13 @@ from app.routes.reports import reports_bp
 from app.routes.timetables import timetables_bp
 from app.security.permissions import role_has_permission
 from app.security.validators import ValidationError
+from app.services.demo_service import (
+    DemoSafetyError,
+    clear_demo_data,
+    get_demo_status,
+    has_demo_data,
+    seed_demo_data,
+)
 from app.services.detection_service import seed_restricted_rules
 from app.services.email_service import recover_pending_email_jobs
 from app.services.retention_service import cleanup_orphaned_uploads
@@ -142,6 +149,7 @@ def _register_context_processors(app: Flask) -> None:
         return {
             "nav_items": nav_items,
             "app_version": "0.4.0-phase4",
+            "demo_data_present": has_demo_data() if role else False,
         }
 
 
@@ -200,3 +208,79 @@ def _register_cli_commands(app: Flask) -> None:
         """Remove orphaned upload files older than 90 days."""
         removed = cleanup_orphaned_uploads(app.config["UPLOAD_FOLDER"])
         click.echo(f"Cleaned up {removed} orphaned upload file(s).")
+
+    @app.cli.command("seed-demo")
+    @click.option("--reset", is_flag=True, help="Clear existing demo data before seeding.")
+    @click.option("--password-prompt", is_flag=True, help="Prompt once via getpass for a shared demo password.")
+    @click.option("--faculty-email", default=None, help="Map one demo faculty account to your email for SMTP testing.")
+    @click.option("--seed", type=int, default=None, help="Optional RNG seed for reproducible demo data.")
+    @click.option(
+        "--i-understand-this-is-not-production",
+        "allow_non_standard_db",
+        is_flag=True,
+        help="Allow running against a database name not ending in _dev, _demo, or _test.",
+    )
+    def seed_demo_command(
+        reset: bool,
+        password_prompt: bool,
+        faculty_email: str | None,
+        seed: int | None,
+        allow_non_standard_db: bool,
+    ) -> None:
+        """Populate a dev/demo database with clearly labelled demo users and data."""
+        shared_pw: str | None = None
+        if password_prompt:
+            shared_pw = getpass.getpass("Shared demo password (min 12 chars, upper/lower/digit/symbol): ")
+            confirm = getpass.getpass("Confirm shared demo password: ")
+            if shared_pw != confirm:
+                raise click.ClickException("Passwords do not match.")
+
+        try:
+            result = seed_demo_data(
+                reset=reset,
+                shared_password=shared_pw,
+                faculty_email_override=faculty_email,
+                seed=seed,
+                allow_non_standard_db=allow_non_standard_db,
+            )
+        except (DemoSafetyError, ValidationError) as exc:
+            raise click.ClickException(str(exc)) from exc
+
+        for w in result["warnings"]:
+            click.echo(f"WARNING: {w}")
+        click.echo(f"Seeded demo batch {result['batch_id']} in database '{result['db_name']}'.")
+        click.echo("=== DEMO USERS (printed once) ===")
+        for u in result["users"]:
+            click.echo(f"  [{u['role']}] {u['email']} | password={u['password']}")
+        click.echo("=== FIRST 3 DEMO DEVICES (for tools/agent_simulator.py) ===")
+        for d in result["printable_devices"]:
+            click.echo(f"  {d['hostname']} | device_id={d['device_id']} | api_key={d['api_key']}")
+        click.echo("=== SCENARIO VERIFICATION ===")
+        for sc in result["scenarios"]:
+            click.echo(f"  {sc['scenario']}: expected={sc['expected']}, actual={sc['actual']}")
+        click.echo(f"Credentials saved to: {result['credentials_file']}")
+        click.echo("IMPORTANT: Delete server/demo_credentials.txt after your demo and run `flask clear-demo` when done.")
+
+    @app.cli.command("clear-demo")
+    @click.option("--batch", "batch_id", default=None, help="Delete only a specific demo_batch_id.")
+    @click.option(
+        "--i-understand-this-is-not-production",
+        "allow_non_standard_db",
+        is_flag=True,
+        help="Allow running against a database name not ending in _dev, _demo, or _test.",
+    )
+    def clear_demo_command(batch_id: str | None, allow_non_standard_db: bool) -> None:
+        """Delete all documents marked is_demo=True without touching real data."""
+        try:
+            res = clear_demo_data(batch_id=batch_id, allow_non_standard_db=allow_non_standard_db)
+        except DemoSafetyError as exc:
+            raise click.ClickException(str(exc)) from exc
+        click.echo(f"Deleted {res['total_deleted']} demo document(s): {res['counts']}")
+
+    @app.cli.command("demo-status")
+    def demo_status_command() -> None:
+        """Print counts of is_demo=True documents per collection."""
+        st = get_demo_status()
+        click.echo(f"Demo data present: {st['present']} (total={st['total']})")
+        for col, cnt in st["counts"].items():
+            click.echo(f"  {col}: {cnt}")

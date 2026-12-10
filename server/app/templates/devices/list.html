@@ -147,7 +147,7 @@
       <tbody>
         {% for d in devices %}
         <tr>
-          <td><code>{{ d.device_id }}</code></td>
+          <td><code>{{ d.device_id }}</code>{% if d.is_demo %} <span class="badge text-bg-warning">DEMO</span>{% endif %}</td>
           <td>{{ d.hostname }}</td>
           <td>{{ d.lab_code }}</td>
           <td>{{ d.branch }} / {{ d.section }}</td>

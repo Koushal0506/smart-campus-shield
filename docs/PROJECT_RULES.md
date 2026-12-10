@@ -144,3 +144,15 @@ This project must document and communicate its technical boundaries honestly dur
 8.1 **Frozen API Contract:** `docs/API_CONTRACT.md` (Contract v2) is frozen. Neither the Server (Laptop 1) nor the Agent (Laptop 2) may alter endpoint paths, required headers, payload schemas, or command semantics unilaterally.
 
 8.2 **Documentation Change Log:** Any approved update to `PROJECT_RULES.md`, `ARCHITECTURE.md`, or `API_CONTRACT.md` must be recorded in the Change Log table in `docs/PROGRESS.md` with date, phase, summary, and author.
+
+---
+
+## 9. Demo Data Policy
+
+9.1 **CLI-Only Seeding:** Demo data may only be seeded or cleared via `flask seed-demo`, `flask clear-demo`, and `flask demo-status` (see `docs/DEMO_DATA.md`). Web routes and automatic startup seeding are prohibited.
+
+9.2 **Production & DB Guardrails:** Demo commands must refuse to execute in `production` or against databases not ending in `_dev`, `_demo`, or `_test` without explicit `--i-understand-this-is-not-production` confirmation.
+
+9.3 **No Hardcoded Secrets & Ephemeral Output:** Passwords and API keys are generated at runtime via `secrets` (or `--password-prompt`), written once to git-ignored `server/demo_credentials.txt`, and never committed.
+
+9.4 **Strict Isolation & Honest UI Labeling:** Every demo record carries `is_demo: true` and `demo_batch_id`. `clear-demo` deletes only `is_demo: true` records. Whenever demo records exist, the UI displays a persistent `DEMO DATA PRESENT` banner, table rows show a `DEMO` badge, and reports/exports include a `Contains demo data` notice.

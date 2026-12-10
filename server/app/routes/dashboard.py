@@ -113,3 +113,12 @@ def api_dashboard_summary():
 def api_dashboard_charts():
     """Return real Chart.js datasets for admin dashboards."""
     return jsonify({"ok": True, "data": get_admin_charts()}), 200
+
+
+@dashboard_bp.route("/demo-info", methods=["GET"])
+@login_required_custom
+def demo_info():
+    """Explain the DEMO DATA PRESENT banner and how to clear demo data via CLI."""
+    from app.services.demo_service import get_demo_status
+
+    return render_template("dashboard/demo_info.html", demo_status=get_demo_status())

@@ -44,7 +44,7 @@
   <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
     <thead><tr><th>Command ID</th><th>Device</th><th>Type</th><th>Params</th><th>Status</th><th>Created By</th><th>Detail</th><th></th></tr></thead>
     <tbody>{% for c in commands %}<tr>
-      <td><code>{{ c.command_id }}</code></td>
+      <td><code>{{ c.command_id }}</code>{% if c.is_demo %} <span class="badge text-bg-warning">DEMO</span>{% endif %}</td>
       <td><a href="{{ url_for('devices.device_detail', device_id=c.device_id) }}"><code>{{ c.device_id }}</code></a></td>
       <td><code>{{ c.type }}</code></td>
       <td class="small"><code>{{ c.params }}</code></td>

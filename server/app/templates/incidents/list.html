@@ -44,7 +44,7 @@
   <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
     <thead><tr><th>Device</th><th>Lab</th><th>Category</th><th>Risk</th><th>Status</th><th>Assigned To</th><th>Reason</th><th>Created (UTC)</th><th></th></tr></thead>
     <tbody>{% for inc in incidents %}<tr>
-      <td><code>{{ inc.device_id }}</code></td><td>{{ inc.lab_code }}</td><td>{{ inc.category }}</td>
+      <td><code>{{ inc.device_id }}</code>{% if inc.is_demo %} <span class="badge text-bg-warning">DEMO</span>{% endif %}</td><td>{{ inc.lab_code }}</td><td>{{ inc.category }}</td>
       <td>{{ status_badge(inc.risk_score|string + " (" + inc.severity + ")", inc.severity) }}</td>
       <td><code>{{ inc.status }}</code></td>
       <td>{{ inc.assigned_to_name or inc.assignment_source }}</td>

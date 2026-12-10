@@ -26,6 +26,11 @@
 </div>
 
 {% if report %}
+{% if report.summary.contains_demo_data %}
+  <div class="alert alert-warning py-2 small mb-2">
+    <strong>Notice:</strong> Contains demo data (development/presentation records only).
+  </div>
+{% endif %}
 <div class="scs-card p-3">
   <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
     <h2 class="h6 fw-bold mb-0">{{ report.title }}</h2>

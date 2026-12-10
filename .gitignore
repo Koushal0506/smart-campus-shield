@@ -53,3 +53,7 @@ dist/
 dump/
 *.bson
 data/db/
+
+# Ephemeral demo credentials (never commit)
+demo_credentials.txt
+server/demo_credentials.txt

@@ -51,7 +51,7 @@
 | :--- | :--- | :--- |
 | **Phase 23** | End-to-End Two-Laptop LAN Integration & Contract v2 Verification | Pending |
 | **Phase 24** | Security Audit (`pip-audit`, RBAC, Input Validation, Regression Tests) | Pending |
-| **Phase 25** | Final Documentation, Demo Script & Project Guide Handover | Pending |
+| **Phase 25** | Final Documentation, Demo Script (see `docs/DEMO_DATA.md`) & Project Guide Handover | Pending |
 
 ---
 
@@ -74,6 +74,7 @@
 - Faculty Dashboard (current/upcoming classes, lab computers, assigned incidents, scoped activity) and 6-command device control (`server/app/services/command_service.py`, `server/app/routes/commands.py`)
 - Real-time Admin Dashboard live incident feed (`/api/dashboard/live` + polling), Lab Administrator workspace (`/lab/dashboard`), and Security Audit Log viewer (`/audit-logs`)
 - Reports (10 types, streaming formula-safe CSV, ReportLab PDF with page numbers), HTTP security headers, upload retention cleanup, and `docs/SECURITY_REVIEW.md` (`server/app/services/report_service.py`, `server/app/routes/reports.py`, `server/app/services/retention_service.py`)
+- Development/presentation Demo Data Seeder (`flask seed-demo`, `flask clear-demo`, `flask demo-status`), `DEMO DATA PRESENT` banner & badges, `Contains demo data` report notices, and `docs/DEMO_DATA.md` (`Implemented, awaiting verification`)
 
 ---
 
@@ -118,3 +119,4 @@
 | 2026-12-10 | Phase 14 | Implemented real-data Faculty Dashboard (`get_faculty_dashboard_data`) and 6-command device control (`warn`, `kill_process`, `lock`, `unlock`, `block_domain`, `unblock_domain`) with protected-process/wildcard/path rejection, 2-min pending expiry, role/lab/incident RBAC, bulk warn, confirmation modals, per-user/device rate limits, `/commands` history UI, and Phase 14 `pytest` suite. Set Phase 14 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 13 | Implemented Admin Dashboard live incident feed (`/api/dashboard/live` 15s polling + XSS-safe DOM updates), real-data Lab Administrator dashboard (`/lab/dashboard`), Security Audit Log viewer (`/audit-logs` with action filter & RBAC), and Phase 13 `pytest` suite. Set Phase 13 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 15 | Implemented 10-type reporting (`/reports`), formula-neutralized streaming CSV, ReportLab PDF with page numbers, HTTP security headers (CSP/nosniff/SAMEORIGIN/Referrer/HSTS), `cleanup_orphaned_uploads` retention + CLI, `docs/SECURITY_REVIEW.md`, `README.md` server setup guide, and Phase 15 + E2E workflow `pytest` suite. Set Phase 15 status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-10 | Demo | Implemented CLI-only demo data seeder (`flask seed-demo`, `flask clear-demo`, `flask demo-status`) with production/DB guardrails, `secrets`-generated ephemeral credentials (`demo_credentials.txt` git-ignored), `is_demo` + `demo_batch_id` tagging, real-pipeline activity/incident scenarios, `DEMO DATA PRESENT` UI banner/badges, report demo notices, `docs/DEMO_DATA.md`, and `pytest` suite. Set status to `Implemented, awaiting verification`. | Senior Software Architect |

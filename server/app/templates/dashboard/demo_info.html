@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Demo Data Notice · Smart Campus Shield AI{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-1">Demo Data Policy &amp; Status</h1>
+    <p class="text-muted small mb-0">Reference: <code>docs/DEMO_DATA.md</code> &amp; <code>docs/PROJECT_RULES.md</code></p>
+  </div>
+  <a href="/dashboard" class="btn btn-outline-secondary btn-sm">Back to Dashboard</a>
+</div>
+
+<div class="alert alert-warning">
+  <strong>DEMO DATA PRESENT:</strong> This database currently contains <strong>{{ demo_status.total }}</strong>
+  synthetic record(s) tagged with <code>is_demo: true</code> for development and presentation rehearsal only.
+</div>
+
+<div class="card mb-3">
+  <div class="card-header fw-semibold">How to Remove All Demo Data</div>
+  <div class="card-body">
+    <p class="mb-2">Run the CLI cleaner in PowerShell (it deletes only <code>is_demo: true</code> records and preserves real data):</p>
+    <pre class="bg-light p-2 rounded border mb-2"><code>cd server
+.\.venv\Scripts\flask.exe --app run.py clear-demo</code></pre>
+    <p class="small text-muted mb-0">Remember to delete <code>server/demo_credentials.txt</code> after your demonstration.</p>
+  </div>
+</div>
+
+{% if demo_status.counts %}
+<div class="card">
+  <div class="card-header fw-semibold">Demo Record Counts by Collection</div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Collection</th><th>Demo Documents</th></tr></thead>
+      <tbody>
+        {% for col, cnt in demo_status.counts.items() %}
+          <tr><td><code>{{ col }}</code></td><td>{{ cnt }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
