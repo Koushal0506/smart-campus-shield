@@ -26,6 +26,14 @@ _FORBIDDEN_INPUT_KEYS = frozenset(
         "email",
         "ip",
         "ip_address",
+        "device_id",
+        "hostname",
+        "mac_address",
+        "api_key",
+        "token",
+        "tokens",
+        "private_message",
+        "private_messages",
         "url",
         "raw_url",
         "page_content",
@@ -39,17 +47,19 @@ _FORBIDDEN_INPUT_KEYS = frozenset(
     }
 )
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_DEVICE_ID_RE = re.compile(r"\bSCS-[A-Za-z0-9\-_]+\b")
 _URL_QUERY_RE = re.compile(r"(https?://[^\s?#]+)[?#]\S*")
 _API_KEY_LEAK_RE = re.compile(r"(?:AIza[0-9A-Za-z\-_]{20,}|gsk_[0-9A-Za-z]{20,})")
 
 
 def _sanitize_text(value: Any, *, max_len: int = 160) -> str:
-    """Strip PII-like patterns, URL query strings, and control chars from text."""
+    """Strip PII-like patterns, device IDs, URL query strings, and control chars from text."""
     text = str(value or "").strip()
     if not text:
         return ""
     text = _URL_QUERY_RE.sub(r"\1", text)
     text = _EMAIL_RE.sub("[redacted-email]", text)
+    text = _DEVICE_ID_RE.sub("[device]", text)
     text = "".join(ch for ch in text if ch >= " " or ch in "\t")
     return text[:max_len]
 
@@ -157,11 +167,13 @@ class GeminiProvider:
         api_key: str | None = None,
         model: str | None = None,
         timeout_seconds: float | None = None,
+        max_retries: int | None = None,
         client_factory: Callable[[str, float], Any] | None = None,
     ) -> None:
         self._explicit_api_key = api_key
         self._explicit_model = model
         self._explicit_timeout = timeout_seconds
+        self._explicit_retries = max_retries
         self._client_factory = client_factory or _default_client_factory
 
     @property
@@ -188,6 +200,16 @@ class GeminiProvider:
         except ValueError:
             return DEFAULT_GEMINI_TIMEOUT_SECONDS
 
+    @property
+    def max_retries(self) -> int:
+        if self._explicit_retries is not None:
+            return max(0, min(2, int(self._explicit_retries)))
+        raw = os.environ.get("GEMINI_MAX_RETRIES", "1").strip()
+        try:
+            return max(0, min(2, int(raw or "1")))
+        except ValueError:
+            return 1
+
     def is_configured(self) -> bool:
         return bool(self.api_key)
 
@@ -198,31 +220,38 @@ class GeminiProvider:
         max_output_tokens: int = 300,
         temperature: float = 0.2,
     ) -> str | None:
-        """Call Gemini safely with timeout and response validation; return None on any failure."""
+        """Call Gemini safely with timeout, configurable retries, and response validation."""
         key = self.api_key
         if not key:
             return None
-        try:
-            from google.genai import types
+        from google.genai import types
 
-            client = self._client_factory(key, self.timeout_seconds)
-            response = client.models.generate_content(
-                model=self.model,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    max_output_tokens=max_output_tokens,
-                    temperature=temperature,
-                ),
-            )
-            raw_text = getattr(response, "text", None)
-            validated = validate_gemini_response(raw_text)
-            if validated is None:
-                _LOGGER.warning("Gemini response failed validation; falling back.")
-            return validated
-        except Exception as exc:
-            # Never log prompt details or API keys.
-            _LOGGER.warning("Gemini request failed safely (%s).", exc.__class__.__name__)
-            return None
+        attempts = 1 + self.max_retries
+        for attempt in range(attempts):
+            try:
+                client = self._client_factory(key, self.timeout_seconds)
+                response = client.models.generate_content(
+                    model=self.model,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        max_output_tokens=max_output_tokens,
+                        temperature=temperature,
+                    ),
+                )
+                raw_text = getattr(response, "text", None)
+                validated = validate_gemini_response(raw_text)
+                if validated is None:
+                    _LOGGER.warning("Gemini response failed validation; falling back.")
+                return validated
+            except Exception as exc:
+                # Never log prompt details or API keys.
+                _LOGGER.warning(
+                    "Gemini request failed safely (%s, attempt %d/%d).",
+                    exc.__class__.__name__,
+                    attempt + 1,
+                    attempts,
+                )
+        return None
 
     def explain_incident(self, payload: dict[str, Any]) -> str | None:
         ctx = sanitize_gemini_context(payload)

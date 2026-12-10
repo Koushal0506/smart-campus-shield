@@ -31,11 +31,13 @@ class GroqProvider:
         api_key: str | None = None,
         model: str | None = None,
         timeout_seconds: float | None = None,
+        max_retries: int | None = None,
         post_fn: Callable[..., Any] | None = None,
     ) -> None:
         self._explicit_api_key = api_key
         self._explicit_model = model
         self._explicit_timeout = timeout_seconds
+        self._explicit_retries = max_retries
         self._post_fn = post_fn or requests.post
 
     @property
@@ -62,6 +64,16 @@ class GroqProvider:
         except ValueError:
             return DEFAULT_GROQ_TIMEOUT_SECONDS
 
+    @property
+    def max_retries(self) -> int:
+        if self._explicit_retries is not None:
+            return max(0, min(2, int(self._explicit_retries)))
+        raw = os.environ.get("GROQ_MAX_RETRIES", "1").strip()
+        try:
+            return max(0, min(2, int(raw or "1")))
+        except ValueError:
+            return 1
+
     def is_configured(self) -> bool:
         return bool(self.api_key)
 
@@ -72,46 +84,50 @@ class GroqProvider:
         max_output_tokens: int = 300,
         temperature: float = 0.2,
     ) -> str | None:
-        """Call Groq Chat Completions safely; return None on rate limit, timeout, or error."""
+        """Call Groq Chat Completions safely with timeout, retries on transient errors, and validation."""
         key = self.api_key
         if not key:
             return None
-        try:
-            resp = self._post_fn(
-                GROQ_CHAT_COMPLETIONS_URL,
-                json={
-                    "model": self.model,
-                    "messages": [{"role": "user", "content": prompt}],
-                    "max_tokens": int(max_output_tokens),
-                    "temperature": float(temperature),
-                },
-                headers={
-                    "Authorization": f"Bearer {key}",
-                    "Content-Type": "application/json",
-                },
-                timeout=self.timeout_seconds,
-            )
-            status = int(getattr(resp, "status_code", 0) or 0)
-            if status == 429:
-                retry_after = getattr(resp, "headers", {}).get("Retry-After", "unknown")
-                _LOGGER.warning("Groq rate limit hit (429, Retry-After=%s); falling back.", retry_after)
-                return None
-            if status >= 400:
-                _LOGGER.warning("Groq API returned HTTP %s; falling back.", status)
-                return None
+        attempts = 1 + self.max_retries
+        for attempt in range(attempts):
+            try:
+                resp = self._post_fn(
+                    GROQ_CHAT_COMPLETIONS_URL,
+                    json={
+                        "model": self.model,
+                        "messages": [{"role": "user", "content": prompt}],
+                        "max_tokens": int(max_output_tokens),
+                        "temperature": float(temperature),
+                    },
+                    headers={
+                        "Authorization": f"Bearer {key}",
+                        "Content-Type": "application/json",
+                    },
+                    timeout=self.timeout_seconds,
+                )
+                status = int(getattr(resp, "status_code", 0) or 0)
+                if status == 429:
+                    retry_after = getattr(resp, "headers", {}).get("Retry-After", "unknown")
+                    _LOGGER.warning("Groq rate limit hit (429, Retry-After=%s); falling back.", retry_after)
+                    return None
+                if 400 <= status < 500:
+                    _LOGGER.warning("Groq API returned HTTP %s; falling back.", status)
+                    return None
+                if status >= 500:
+                    _LOGGER.warning("Groq API returned HTTP %s (attempt %d/%d).", status, attempt + 1, attempts)
+                    continue
 
-            data = resp.json()
-            raw_text = data["choices"][0]["message"]["content"]
-            validated = validate_gemini_response(raw_text)
-            if validated is None:
-                _LOGGER.warning("Groq response failed validation; falling back.")
-            return validated
-        except (requests.Timeout, TimeoutError):
-            _LOGGER.warning("Groq request timed out after %.1fs; falling back.", self.timeout_seconds)
-            return None
-        except (requests.RequestException, KeyError, IndexError, TypeError, ValueError) as exc:
-            _LOGGER.warning("Groq request failed safely (%s).", exc.__class__.__name__)
-            return None
+                data = resp.json()
+                raw_text = data["choices"][0]["message"]["content"]
+                validated = validate_gemini_response(raw_text)
+                if validated is None:
+                    _LOGGER.warning("Groq response failed validation; falling back.")
+                return validated
+            except (requests.Timeout, TimeoutError):
+                _LOGGER.warning("Groq request timed out after %.1fs (attempt %d/%d).", self.timeout_seconds, attempt + 1, attempts)
+            except (requests.RequestException, KeyError, IndexError, TypeError, ValueError) as exc:
+                _LOGGER.warning("Groq request failed safely (%s, attempt %d/%d).", exc.__class__.__name__, attempt + 1, attempts)
+        return None
 
     def explain_incident(self, payload: dict[str, Any]) -> str | None:
         ctx = sanitize_gemini_context(payload)
