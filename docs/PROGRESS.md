@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 22 — Packaging and Lab Deployment (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 23 — Single-Laptop Server, Windows Agent and Chrome Extension Integration (`Implemented, awaiting verification`)
 - **API Contract Version:** `v2 (frozen)`
-- **Integration Status:** Local same-laptop testing ready (Phases 18–22)
-- **Deployment Status:** One-folder PyInstaller bundle & reversible user-session installer ready
-- **Next Task:** Verify Phase 22 (`build.ps1`, `install.ps1`, `uninstall.ps1`, tray visibility), then begin **Phase 23 — End-to-End Integration & Contract v2 Verification**.
+- **Integration Status:** Single-laptop live HTTP & Contract v2 verified (`docs/INTEGRATION_REPORT.md`)
+- **Deployment Status:** Local single-laptop integrated; one-folder PyInstaller bundle ready
+- **Next Task:** Complete manual Chrome/Tray walkthrough in `docs/INTEGRATION_REPORT.md`, then begin **Phase 24 — Final Security Audit**.
 
 ---
 
@@ -49,7 +49,7 @@
 ### Integration, Hardening & Academic Delivery
 | Phase | Name | Status |
 | :--- | :--- | :--- |
-| **Phase 23** | End-to-End Two-Laptop LAN Integration & Contract v2 Verification | Pending |
+| **Phase 23** | End-to-End Two-Laptop LAN Integration & Contract v2 Verification | **Implemented, awaiting verification** *(adapted to single-laptop integration)* |
 | **Phase 24** | Security Audit (`pip-audit`, RBAC, Input Validation, Regression Tests) | Pending |
 | **Phase 25** | Final Documentation, Demo Script (see `docs/DEMO_DATA.md`) & Project Guide Handover | Pending |
 
@@ -82,6 +82,7 @@
 - Local Browser Bridge & Chrome MV3 Extension (`agent/src/scs_agent/bridge/`, `agent/extension/`): `127.0.0.1`-only bridge with `X-Bridge-Token` constant-time auth, `Host`/`Origin` DNS-rebinding defense, URL sanitization, MV3 service worker + `declarativeNetRequest` blocklist sync + `ON`/`ERR` badge, `managed_schema.json`, `docs/EXTENSION_TESTING.md`, and Phase 20 `pytest` suite
 - Website Blocking & Transparent Tamper Detection (`agent/extension/blocked.html`, `agent/src/scs_agent/integrity/`, `agent/src/scs_agent/utils/watchdog.py`, `agent/scripts/install_task.ps1`): `requestDomains` main-frame redirect to `blocked.html`, SHA-256 integrity checks, `extension_inactive` & rate-limited `tamper_suspected` events, visible user-session watchdog respecting intentional Exit, `docs/TAMPER_LIMITATIONS.md`, and Phase 21 `pytest` suite
 - Packaging & Lab Deployment (`agent/scripts/scs_agent.spec`, `build.ps1`, `install.ps1`, `uninstall.ps1`, `agent/assets/`): one-folder PyInstaller bundle + `build_manifest.json` SHA-256 hashes, reversible user-session installer/uninstaller, 5 deployment/troubleshooting docs (`INSTALL_GUIDE.md`, `UNINSTALL_GUIDE.md`, `CHROME_DEPLOYMENT.md`, `LAB_ROLLOUT.md`, `AGENT_TROUBLESHOOTING.md`), and Phase 22 `pytest` suite
+- Single-Laptop Integration & Contract v2 Verification (`tools/contract_check.py`, `server/tests/test_phase23_integration.py`, `docs/INTEGRATION_REPORT.md`)
 
 ---
 
@@ -134,3 +135,4 @@
 | 2026-12-11 | Phase 20 | Implemented Local Browser Bridge (`agent/src/scs_agent/bridge/`) bound strictly to `127.0.0.1` with constant-time `X-Bridge-Token`, `Host`/`Origin` DNS-rebinding defense, and URL sanitization; Chrome MV3 extension (`agent/extension/`) with `tabs`/`storage`/`declarativeNetRequest`/`alarms`, `managed_schema.json`, testing options, `ON`/`ERR` badge, `docs/EXTENSION_TESTING.md`, and Phase 20 `pytest` suite. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 21 | Implemented Website Blocking (`requestDomains` + `main_frame` redirect to offline `blocked.html` with lookalike protection), Transparent Tamper Detection (`TamperMonitor` SHA-256 verification, `extension_inactive`, rate-limited `tamper_suspected`), visible user-session watchdog (`watchdog.py`) honoring intentional Exit & consent, reversible `SCS Agent` Task Scheduler scripts (`install_task.ps1`/`uninstall_task.ps1`), `docs/TAMPER_LIMITATIONS.md`, and Phase 21 `pytest` suite. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-11 | Phase 22 | Implemented one-folder PyInstaller packaging (`scs_agent.spec`, `build.ps1`, `app_icon.ico`, `version_info.txt`, `consent_notice.txt`, SHA-256 `build_manifest.json`), reversible `install.ps1` & `uninstall.ps1`, 5 deployment/troubleshooting docs (`INSTALL_GUIDE.md`, `UNINSTALL_GUIDE.md`, `CHROME_DEPLOYMENT.md`, `LAB_ROLLOUT.md`, `AGENT_TROUBLESHOOTING.md`), and Phase 22 `pytest` suite. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-11 | Phase 23 | Created `tools/contract_check.py` (Contract v2 live & self-test verifier), `server/tests/test_phase23_integration.py` (live HTTP Flask + MongoDB + 2-min rule + faculty + commands + key-regen integration), and `docs/INTEGRATION_REPORT.md`. Set status to `Implemented, awaiting verification`. | Senior Software Architect |
