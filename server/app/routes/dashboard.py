@@ -7,6 +7,8 @@ from flask import Blueprint, g, jsonify, redirect, render_template, request, url
 from app.extensions import limiter
 from app.models.db import get_db
 from app.security.decorators import login_required_custom, permission_required, roles_required
+from app.services.audit_service import log_event
+from app.services.assistant_service import query_admin_assistant
 from app.services.dashboard_service import (
     get_admin_charts,
     get_admin_summary,
@@ -113,6 +115,31 @@ def api_dashboard_summary():
 def api_dashboard_charts():
     """Return real Chart.js datasets for admin dashboards."""
     return jsonify({"ok": True, "data": get_admin_charts()}), 200
+
+
+@dashboard_bp.post("/api/admin/assistant")
+@permission_required("incidents.view_all")
+@limiter.limit("30 per minute")
+def api_admin_assistant():
+    """Authorized Administrator AI Assistant endpoint using real MongoDB aggregates."""
+    payload = request.get_json(silent=True) or {}
+    question = str(payload.get("question") or "").strip()
+    try:
+        result = query_admin_assistant(question, g.current_user)
+    except PermissionError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 403
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+
+    log_event(
+        actor_id=g.current_user.get("_id"),
+        action="admin_assistant_query",
+        target="ai_assistant",
+        ip=request.remote_addr,
+        outcome="success",
+        details={"provider": result["provider"], "question_length": len(question)},
+    )
+    return jsonify(result), 200
 
 
 @dashboard_bp.route("/demo-info", methods=["GET"])

@@ -52,7 +52,7 @@
   </div>
 </div>
 
-<div class="scs-card p-3">
+<div class="scs-card p-3 mb-4">
   <div class="d-flex justify-content-between align-items-center mb-2">
     <h2 class="h6 fw-bold mb-0">Live Incident Feed</h2>
     <span id="live-feed-status" class="small text-muted">Polling every 15s</span>
@@ -65,7 +65,86 @@
   </div>
   {{ empty_state("No recent incidents", "Real-time incidents will appear here automatically.", id="live-feed-empty") }}
 </div>
+
+<div class="scs-card p-3" id="admin-ai-assistant">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h2 class="h6 fw-bold mb-0">Administrator AI Assistant</h2>
+    <span id="assistant-provider-badge" class="badge text-bg-light border small">Ready</span>
+  </div>
+  <p class="small text-muted mb-2">Ask about lab incidents, frequent categories, repeated devices, high-risk alerts, or security improvements using verified MongoDB records.</p>
+  <div class="d-flex flex-wrap gap-1 mb-2">
+    <button type="button" class="btn btn-outline-secondary btn-sm assistant-preset" data-q="Which lab had the most incidents this week?">Top Lab (7d)</button>
+    <button type="button" class="btn btn-outline-secondary btn-sm assistant-preset" data-q="Which restricted activity category appeared most frequently?">Top Category</button>
+    <button type="button" class="btn btn-outline-secondary btn-sm assistant-preset" data-q="Which devices have repeated incidents?">Repeated Devices</button>
+    <button type="button" class="btn btn-outline-secondary btn-sm assistant-preset" data-q="Summarize the security status of the college labs.">Lab Security Summary</button>
+    <button type="button" class="btn btn-outline-secondary btn-sm assistant-preset" data-q="Show high-risk incidents.">High-Risk Incidents</button>
+    <button type="button" class="btn btn-outline-secondary btn-sm assistant-preset" data-q="What improvements should we make to lab security?">Security Improvements</button>
+  </div>
+  <form id="assistant-form" class="row g-2 align-items-center mb-2">
+    <div class="col-12 col-md-9">
+      <input id="assistant-question" type="text" class="form-control form-control-sm" maxlength="400" placeholder="Ask an administrator security question..." required />
+    </div>
+    <div class="col-12 col-md-3">
+      <button id="assistant-submit" type="submit" class="btn btn-primary btn-sm w-100">Ask Assistant</button>
+    </div>
+  </form>
+  <div id="assistant-output" class="alert alert-light border small mb-0 d-none" role="status">
+    <div id="assistant-answer" class="fw-normal mb-1"></div>
+    <div id="assistant-facts" class="text-muted small"></div>
+  </div>
+</div>
 {% endblock %}
 {% block scripts_extra %}
 <script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script>
+(function () {
+  const form = document.getElementById("assistant-form");
+  const input = document.getElementById("assistant-question");
+  const output = document.getElementById("assistant-output");
+  const answerEl = document.getElementById("assistant-answer");
+  const factsEl = document.getElementById("assistant-facts");
+  const badge = document.getElementById("assistant-provider-badge");
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+
+  async function ask(q) {
+    if (!q) return;
+    badge.textContent = "Querying...";
+    try {
+      const resp = await fetch("/api/admin/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify({ question: q }),
+      });
+      const data = await resp.json();
+      output.classList.remove("d-none");
+      if (!resp.ok || !data.ok) {
+        badge.textContent = "Error";
+        answerEl.textContent = data.error || "Unable to answer question.";
+        factsEl.textContent = "";
+        return;
+      }
+      badge.textContent = "Provider: " + (data.provider || "local_qa");
+      answerEl.textContent = data.answer || "";
+      factsEl.textContent = data.verified_facts_summary ? ("Verified DB Snapshot: " + data.verified_facts_summary) : "";
+    } catch (e) {
+      badge.textContent = "Error";
+      output.classList.remove("d-none");
+      answerEl.textContent = "Network error while contacting assistant.";
+      factsEl.textContent = "";
+    }
+  }
+
+  document.querySelectorAll(".assistant-preset").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      input.value = btn.getAttribute("data-q") || "";
+      ask(input.value.trim());
+    });
+  });
+
+  form?.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    ask(input.value.trim());
+  });
+})();
+</script>
 {% endblock %}

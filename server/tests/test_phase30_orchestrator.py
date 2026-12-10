@@ -153,7 +153,7 @@ def test_explain_incident_primary_fallback_and_local_fallback():
 
 
 def test_summarize_report_admin_qa_and_ocr_postprocess_routes():
-    orch = AIOrchestrator()
+    orch = AIOrchestrator(enabled_providers={"gemini": False, "groq": False})
 
     rep = orch.dispatch(
         "summarize_report",
@@ -186,7 +186,7 @@ def test_summarize_report_admin_qa_and_ocr_postprocess_routes():
 
 
 def test_deduplication_cache_returns_cached_on_repeat():
-    orch = AIOrchestrator(cache_max_size=16)
+    orch = AIOrchestrator(cache_max_size=16, enabled_providers={"gemini": False, "groq": False})
     payload = {
         "title": "Weekly Report",
         "summary": {"row_count": 2, "total_incidents": 3, "window_start": "2026-12-01", "window_end": "2026-12-07"},

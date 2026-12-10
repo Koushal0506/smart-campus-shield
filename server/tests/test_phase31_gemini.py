@@ -87,7 +87,11 @@ def test_orchestrator_routes_all_gemini_tasks_and_falls_back_cleanly(monkeypatch
         return SimpleNamespace(models=SimpleNamespace(generate_content=_gen))
 
     gem = GeminiProvider(api_key="dummy-test-key", model="gemini-3.5-flash-lite", client_factory=ok_factory)
-    orch = AIOrchestrator(primary_llm="gemini", gemini_provider=gem)
+    orch = AIOrchestrator(
+        primary_llm="gemini",
+        gemini_provider=gem,
+        enabled_providers={"groq": False},
+    )
 
     rep = orch.dispatch(
         "summarize_report",
