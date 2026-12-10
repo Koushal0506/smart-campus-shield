@@ -13,17 +13,16 @@
 <div class="row g-3 mb-4">
   <div class="col-12 col-lg-6">
     <div class="scs-card p-3 h-100">
-      <h2 class="h6 fw-bold mb-2">Summary &amp; Risk Analysis</h2>
+      <h2 class="h6 fw-bold mb-2">Verified Detection &amp; Risk Analysis</h2>
       <dl class="row small mb-2">
         <dt class="col-4 text-muted">Device / Lab</dt><dd class="col-8"><code>{{ inc.device_id }}</code> &middot; {{ inc.lab_code }} ({{ inc.branch }} {{ inc.section }})</dd>
-        <dt class="col-4 text-muted">Category / Rule</dt><dd class="col-8">{{ inc.category }} &middot; <code>{{ inc.matched_rule }}</code> ({{ inc.source }})</dd>
+        <dt class="col-4 text-muted">Incident Category</dt><dd class="col-8">{{ inc.category }} &middot; <code>{{ inc.matched_rule }}</code></dd>
+        <dt class="col-4 text-muted">Detection Source</dt><dd class="col-8"><code>{{ inc.source }}</code> (ML Confidence: {{ "%.2f"|format(inc.ml_confidence or 0.0) }})</dd>
         <dt class="col-4 text-muted">App / Title / Domain</dt>
         <dd class="col-8">
           <code>{{ inc.app_name or '-' }}</code> &middot; {{ inc.window_title or '-' }}
           {% if inc.domain %} &middot; <code>{{ inc.domain }}</code>{% endif %}
         </dd>
-        <dt class="col-4 text-muted">ML Confidence</dt><dd class="col-8">{{ "%.2f"|format(inc.ml_confidence or 0.0) }}</dd>
-        <dt class="col-4 text-muted">Detection Explanation</dt><dd class="col-8">{{ inc.ai_explanation or inc.trigger_detail }}</dd>
         <dt class="col-4 text-muted">Auto Tab Response</dt>
         <dd class="col-8">
           <code>{{ inc.auto_response_status or 'not_triggered' }}</code>
@@ -40,7 +39,25 @@
         <dt class="col-4 text-muted">Resolution Notes</dt><dd class="col-8">{{ inc.resolution_notes or "None yet" }}</dd>
       </dl>
       <h3 class="h6 fw-bold small">Risk Factors</h3>
-      <ul class="small mb-0">{% for rf in inc.risk_factors %}<li>{{ rf }}</li>{% endfor %}</ul>
+      <ul class="small mb-3">{% for rf in inc.risk_factors %}<li>{{ rf }}</li>{% endfor %}</ul>
+
+      <div class="border-top pt-2">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <h3 class="h6 fw-bold small mb-0">AI Explanation &amp; Recommended Next Steps</h3>
+          <span class="badge text-bg-light border small">Advisory Only</span>
+        </div>
+        <p class="small text-muted mb-2">AI-generated suggestions do not alter verified detection results or authorize device actions.</p>
+        <dl class="row small mb-0">
+          <dt class="col-4 text-muted">AI Explanation</dt><dd class="col-8">{{ inc.ai_explanation or inc.trigger_detail }}</dd>
+          <dt class="col-4 text-muted">Next Steps</dt><dd class="col-8">{{ inc.ai_next_steps or "Review incident timeline, verify active lab schedule, and resolve with notes." }}</dd>
+          <dt class="col-4 text-muted">AI Provider</dt><dd class="col-8"><code>{{ inc.ai_explanation_provider or 'none' }}</code></dd>
+          <dt class="col-4 text-muted">Generation Status</dt>
+          <dd class="col-8">
+            {% set gen_st = inc.ai_explanation_status or 'not_requested' %}
+            <span class="badge {% if gen_st == 'generated' %}text-bg-success{% elif gen_st == 'fallback' %}text-bg-warning{% elif gen_st == 'failed' %}text-bg-danger{% elif gen_st == 'pending' %}text-bg-info{% else %}text-bg-secondary{% endif %}">{{ gen_st }}</span>
+          </dd>
+        </dl>
+      </div>
     </div>
   </div>
 

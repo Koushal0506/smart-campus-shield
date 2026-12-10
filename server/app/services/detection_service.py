@@ -488,6 +488,14 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
             "ml_confidence": float(decision.get("confidence", 0.0)),
             "ml_model_version": str(decision.get("model_version") or "rule"),
             "ai_explanation": base_explanation,
+            "ai_explanation_provider": "none",
+            "ai_explanation_status": (
+                "pending"
+                if (risk_score >= 60 and str(cfg.get("llm_provider", "none")) in {"gemini", "groq"})
+                else "not_requested"
+            ),
+            "ai_next_steps": "",
+            "ai_next_steps_provider": "none",
             "anomaly_score": anomaly_score,
             "anomaly_features": anomaly_features,
             "started_at": ts,
@@ -563,6 +571,70 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
     return created_incidents
 
 
+def enrich_incident_ai_explanation(
+    incident_doc: dict[str, Any],
+    *,
+    llm_provider: str,
+    fallback_provider: str = "none",
+    db: Database | None = None,
+    orchestrator: Any | None = None,
+) -> dict[str, Any]:
+    """Generate advisory AI explanation & next steps without altering verified detection fields."""
+    target_db = db if db is not None else get_db()
+    incident_id = incident_doc.get("_id")
+    base_explanation = str(incident_doc.get("ai_explanation") or "")
+    category = str(incident_doc.get("category") or "policy")
+    risk_score = int(incident_doc.get("risk_score", 0) or 0)
+
+    try:
+        from app.ai.orchestrator import get_ai_orchestrator
+
+        orch = orchestrator if orchestrator is not None else get_ai_orchestrator()
+        sanitized_payload = {
+            "category": category,
+            "app_name": str(incident_doc.get("app_name") or ""),
+            "window_title": str(incident_doc.get("window_title") or "")[:120],
+            "domain": incident_doc.get("domain"),
+            "risk_score": risk_score,
+            "risk_factors": list(incident_doc.get("risk_factors") or []),
+            "source": str(incident_doc.get("source") or "rule"),
+            "lab": str(incident_doc.get("lab_code") or ""),
+            "base_explanation": base_explanation,
+            "llm_provider": llm_provider,
+            "fallback_provider": fallback_provider,
+        }
+        exp_res = orch.dispatch("explain_incident", sanitized_payload, use_cache=False)
+        rec_res = orch.dispatch("admin_recommendations", sanitized_payload, use_cache=False)
+
+        exp_provider = str(exp_res.get("provider") or "local_fallback")
+        exp_text = str(exp_res.get("explanation") or base_explanation)
+        next_steps = str(rec_res.get("recommendations") or "")
+        next_steps_provider = str(rec_res.get("provider") or "local_recommendations")
+        status = "generated" if exp_provider in {"gemini", "groq"} else "fallback"
+
+        updates = {
+            "ai_explanation": exp_text,
+            "ai_explanation_provider": exp_provider,
+            "ai_explanation_status": status,
+            "ai_next_steps": next_steps,
+            "ai_next_steps_provider": next_steps_provider,
+            "updated_at": datetime.now(timezone.utc),
+        }
+        if incident_id is not None:
+            target_db["incidents"].update_one({"_id": incident_id}, {"$set": updates})
+        return updates
+    except Exception as exc:
+        _LOGGER.warning("AI explanation enrichment failed safely (%s).", exc.__class__.__name__)
+        updates = {
+            "ai_explanation_provider": "none",
+            "ai_explanation_status": "failed",
+            "updated_at": datetime.now(timezone.utc),
+        }
+        if incident_id is not None:
+            target_db["incidents"].update_one({"_id": incident_id}, {"$set": updates})
+        return updates
+
+
 def _enqueue_llm_enrichment(
     *,
     incident_id: Any,
@@ -575,40 +647,21 @@ def _enqueue_llm_enrichment(
     llm_provider: str,
     fallback_provider: str = "none",
 ) -> None:
-    def _worker() -> None:
-        try:
-            from app.ai.orchestrator import get_ai_orchestrator
-
-            orch = get_ai_orchestrator()
-            res = orch.dispatch(
-                "explain_incident",
-                {
-                    "category": category,
-                    "app_name": app_name,
-                    "window_title": window_title,
-                    "domain": domain,
-                    "risk_score": risk_score,
-                    "base_explanation": base_explanation,
-                    "llm_provider": llm_provider,
-                    "fallback_provider": fallback_provider,
-                },
-            )
-            enriched = str(res.get("explanation") or base_explanation)
-            if enriched and enriched != base_explanation:
-                get_db()["incidents"].update_one(
-                    {"_id": incident_id},
-                    {
-                        "$set": {
-                            "ai_explanation": enriched,
-                            "ai_explanation_provider": res.get("provider", "local_fallback"),
-                            "updated_at": datetime.now(timezone.utc),
-                        }
-                    },
-                )
-        except Exception as exc:
-            _LOGGER.debug("Async LLM enrichment skipped: %s", exc)
-
-    _DETECTION_EXECUTOR.submit(_worker)
+    incident_stub = {
+        "_id": incident_id,
+        "category": category,
+        "app_name": app_name,
+        "window_title": window_title,
+        "domain": domain,
+        "risk_score": risk_score,
+        "ai_explanation": base_explanation,
+    }
+    _DETECTION_EXECUTOR.submit(
+        enrich_incident_ai_explanation,
+        incident_stub,
+        llm_provider=llm_provider,
+        fallback_provider=fallback_provider,
+    )
 
 
 def _run_detection_safe(samples: list[dict[str, Any]]) -> None:
