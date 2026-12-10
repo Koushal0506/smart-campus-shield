@@ -84,6 +84,13 @@ class BaseConfig:
     LOG_DIR: str = os.environ.get("LOG_DIR", str(_SERVER_DIR / "logs"))
     LOG_LEVEL: str = os.environ.get("LOG_LEVEL", "INFO")
 
+    # Timetable uploads & OCR
+    UPLOAD_FOLDER: str = os.environ.get("UPLOAD_FOLDER", str(_SERVER_DIR / "uploads"))
+    MAX_CONTENT_LENGTH: int = _as_int(os.environ.get("MAX_UPLOAD_BYTES"), 10 * 1024 * 1024)
+    OCR_MAX_PDF_PAGES: int = _as_int(os.environ.get("OCR_MAX_PDF_PAGES"), 5)
+    OCR_TIMEOUT_SECONDS: int = _as_int(os.environ.get("OCR_TIMEOUT_SECONDS"), 60)
+    TESSERACT_CMD: str = os.environ.get("TESSERACT_CMD", "")
+
     # Flag used by DB startup ping to decide whether to fail fast
     FAIL_FAST_ON_DB_ERROR: bool = False
 

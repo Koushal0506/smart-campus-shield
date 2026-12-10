@@ -22,6 +22,7 @@ from app.routes.dashboard import dashboard_bp
 from app.routes.detection import detection_bp
 from app.routes.devices import devices_bp
 from app.routes.health import health_bp
+from app.routes.ocr import ocr_bp
 from app.routes.timetables import timetables_bp
 from app.security.permissions import role_has_permission
 from app.security.validators import ValidationError
@@ -60,6 +61,7 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(devices_bp)
     app.register_blueprint(detection_bp)
     app.register_blueprint(timetables_bp)
+    app.register_blueprint(ocr_bp)
     app.register_blueprint(agent_bp)
     # /api/agent/* endpoints authenticate via X-Device-Id + X-Api-Key headers (not cookies).
     csrf.exempt(agent_bp)

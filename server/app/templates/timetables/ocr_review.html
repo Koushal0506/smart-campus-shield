@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state %}
+{% block title %}OCR Review - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 fw-bold mb-0">OCR Review: {{ job.original_filename }}</h1>
+    <div class="small text-muted">Status: <code>{{ job.status }}</code> &middot; Drafts always require manual admin approval.</div>
+  </div>
+  <a href="{{ url_for('ocr.ocr_upload_page') }}" class="btn btn-outline-secondary btn-sm">Back to OCR Uploads</a>
+</div>
+
+{% if error %}<div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>{% endif %}
+{% if message %}<div class="alert alert-success py-2 small" role="alert">{{ message }}</div>{% endif %}
+{% if job.error %}<div class="alert alert-danger small" role="alert">{{ job.error }}</div>{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-5">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-2">Original File Preview</h2>
+      {% if job.mime_type == 'application/pdf' %}
+        <iframe src="{{ url_for('ocr.ocr_preview_file', job_id=job._id) }}" title="Uploaded PDF preview" class="w-100 border rounded" style="height: 360px;"></iframe>
+      {% else %}
+        <img src="{{ url_for('ocr.ocr_preview_file', job_id=job._id) }}" alt="Uploaded timetable preview" class="img-fluid border rounded" />
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-7">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-2">Extracted Entries (Low-Confidence Cells Highlighted)</h2>
+      <form method="post" action="{{ url_for('ocr.ocr_save_draft', job_id=job._id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="row g-2 mb-3">
+          <div class="col-6 col-md-2"><label for="d-b" class="form-label small">Branch</label>
+            <select id="d-b" name="branch" class="form-select form-select-sm">{% for b in branches %}<option value="{{ b }}" {% if job.branch == b %}selected{% endif %}>{{ b }}</option>{% endfor %}</select>
+          </div>
+          <div class="col-6 col-md-2"><label for="d-s" class="form-label small">Section</label>
+            <select id="d-s" name="section" class="form-select form-select-sm">{% for s in sections %}<option value="{{ s }}" {% if job.section == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+          </div>
+          <div class="col-12 col-md-4"><label for="d-term" class="form-label small">Term</label><input id="d-term" name="academic_term" class="form-control form-control-sm" value="2026-27 Sem 1" required /></div>
+          <div class="col-6 col-md-2"><label for="d-from" class="form-label small">From</label><input id="d-from" name="effective_from" type="date" class="form-control form-control-sm" required /></div>
+          <div class="col-6 col-md-2"><label for="d-to" class="form-label small">To</label><input id="d-to" name="effective_to" type="date" class="form-control form-control-sm" required /></div>
+        </div>
+
+        <div class="table-responsive mb-2">
+          <table class="table table-sm align-middle mb-0" id="ocr-entries-table">
+            <thead><tr><th>Day</th><th>Start</th><th>End</th><th>Subject</th><th>Faculty</th><th>Type</th><th>Lab</th><th></th></tr></thead>
+            <tbody>
+              {% for e in job.extracted_entries %}
+              <tr>
+                <td><select name="day_of_week" class="form-select form-select-sm">{% for dn in day_names %}<option value="{{ loop.index0 }}" {% if e.day_of_week == loop.index0 %}selected{% endif %}>{{ dn[:3] }}</option>{% endfor %}</select></td>
+                <td><input name="start_time" type="time" value="{{ e.start_time }}" class="form-control form-control-sm" required /></td>
+                <td><input name="end_time" type="time" value="{{ e.end_time }}" class="form-control form-control-sm" required /></td>
+                <td class="{% if e.subject_confidence == 'Low' %}table-warning{% endif %}">
+                  <select name="subject_code" class="form-select form-select-sm">{% for s in subjects %}<option value="{{ s.code }}" {% if e.subject_code == s.code %}selected{% endif %}>{{ s.code }}</option>{% endfor %}</select>
+                  <div class="small text-muted">{{ e.subject_confidence }} ({{ e.subject_score }}%)</div>
+                </td>
+                <td class="{% if e.faculty_confidence == 'Low' %}table-warning{% endif %}">
+                  <select name="faculty_id" class="form-select form-select-sm">{% for f in faculty_list %}<option value="{{ f._id }}" {% if e.faculty_id == f._id|string %}selected{% endif %}>{{ f.name }}</option>{% endfor %}</select>
+                  <div class="small text-muted">{{ e.faculty_confidence }} ({{ e.faculty_score }}%)</div>
+                </td>
+                <td><select name="session_type" class="form-select form-select-sm">{% for st in session_types %}<option value="{{ st }}" {% if e.session_type == st %}selected{% endif %}>{{ st }}</option>{% endfor %}</select></td>
+                <td><select name="lab_code" class="form-select form-select-sm"><option value="">None</option>{% for l in labs %}<option value="{{ l.lab_code }}" {% if e.lab_code == l.lab_code %}selected{% endif %}>{{ l.name }}</option>{% endfor %}</select></td>
+                <td><button type="button" class="btn btn-outline-danger btn-sm" onclick="this.closest('tr').remove()">X</button></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Save as Draft Timetable</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -5,6 +5,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <h1 class="h4 fw-bold mb-0">Timetables</h1>
   <div class="d-flex gap-2">
+    <a href="{{ url_for('ocr.ocr_upload_page') }}" class="btn btn-primary btn-sm">OCR Upload</a>
     <a href="{{ url_for('timetables.faculty_and_subjects') }}" class="btn btn-outline-primary btn-sm">Faculty &amp; Subjects</a>
     <a href="{{ url_for('timetables.exceptions_index') }}" class="btn btn-outline-secondary btn-sm">Exceptions &amp; Holidays</a>
   </div>

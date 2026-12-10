@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state, status_badge %}
+{% block title %}Timetable OCR Upload - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 fw-bold mb-0">Timetable Upload &amp; OCR</h1>
+  <a href="{{ url_for('timetables.timetables_index') }}" class="btn btn-outline-secondary btn-sm">Back to Timetables</a>
+</div>
+
+{% if not tess.installed %}
+  <div class="alert alert-warning small" role="alert">
+    <strong>Tesseract OCR Not Detected:</strong> {{ tess.install_help }}
+  </div>
+{% endif %}
+
+{% if error %}<div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>{% endif %}
+{% if message %}<div class="alert alert-success py-2 small" role="alert">{{ message }}</div>{% endif %}
+
+<div class="scs-card p-3 mb-4">
+  <h2 class="h6 fw-bold mb-2">Upload Timetable Image or PDF (Max 10 MB)</h2>
+  <form method="post" action="{{ url_for('ocr.ocr_upload_submit') }}" enctype="multipart/form-data" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="col-6 col-md-2"><label for="ocr-b" class="form-label small">Branch</label>
+      <select id="ocr-b" name="branch" class="form-select form-select-sm">{% for b in branches %}<option value="{{ b }}">{{ b }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-6 col-md-2"><label for="ocr-s" class="form-label small">Section</label>
+      <select id="ocr-s" name="section" class="form-select form-select-sm">{% for s in sections %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-12 col-md-6"><label for="ocr-file" class="form-label small">File (JPG, JPEG, PNG, PDF)</label>
+      <input id="ocr-file" name="timetable_file" type="file" accept=".jpg,.jpeg,.png,.pdf" class="form-control form-control-sm" required />
+    </div>
+    <div class="col-12 col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100">Upload &amp; Extract</button></div>
+  </form>
+</div>
+
+<div class="scs-card p-3">
+  <h2 class="h6 fw-bold mb-2">Recent OCR Jobs</h2>
+  {% if jobs %}
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th>File</th><th>Branch / Sec</th><th>Status</th><th>Entries</th><th></th></tr></thead>
+    <tbody>{% for j in jobs %}<tr>
+      <td>{{ j.original_filename }}</td><td>{{ j.branch }} {{ j.section }}</td>
+      <td><code>{{ j.status }}</code></td><td>{{ j.extracted_entries|length }}</td>
+      <td><a href="{{ url_for('ocr.ocr_review_page', job_id=j._id) }}" class="btn btn-outline-primary btn-sm">Review</a></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty_state("No OCR uploads yet", "Upload a timetable image or PDF above to extract draft entries.") }}{% endif %}
+</div>
+{% endblock %}
