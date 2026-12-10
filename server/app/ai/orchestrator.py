@@ -29,8 +29,22 @@ SUPPORTED_AI_TASKS: frozenset[str] = frozenset(
         "admin_recommendations",
         "admin_qa",
         "ocr_postprocess",
+        "immediate_security_decision",
     }
 )
+
+TASK_ROUTING_PLAN: dict[str, str] = {
+    "classify_activity": "local_ml",
+    "detect_anomaly": "isolation_forest",
+    "risk_analysis": "risk_engine",
+    "ocr_postprocess": "ocr_matcher",
+    "immediate_security_decision": "local_rules_and_ml",
+    "explain_incident": "external_llm",
+    "summarize_report": "external_llm",
+    "pattern_summary": "external_llm",
+    "admin_recommendations": "external_llm",
+    "admin_qa": "external_llm",
+}
 
 
 class AIOrchestrator:
@@ -65,9 +79,70 @@ class AIOrchestrator:
         self._cache_max_size = max(16, int(cache_max_size))
         self._cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._lock = threading.Lock()
+        self._last_provider_by_task: dict[str, str] = {}
+        self._provider_usage_counts: dict[str, int] = {}
 
     def set_provider_enabled(self, provider: str, enabled: bool) -> None:
         self.enabled_providers[provider] = bool(enabled)
+
+    def configure_llm_routing(self, *, primary_llm: str = "none", fallback_llm: str = "none") -> None:
+        """Update administrator-preferred primary and fallback external LLM providers."""
+        valid = {"none", "gemini", "groq"}
+        self.primary_llm = primary_llm if primary_llm in valid else "none"
+        self.fallback_llm = fallback_llm if fallback_llm in valid else "none"
+
+    def get_provider_availability(self) -> dict[str, dict[str, Any]]:
+        """Return accurate availability status for every local and external AI service."""
+        gemini_cfg = self._gemini.is_configured()
+        groq_cfg = self._groq.is_configured()
+        return {
+            "local_ml": {
+                "enabled": self.enabled_providers.get("local_ml", True),
+                "configured": True,
+                "available": self.enabled_providers.get("local_ml", True),
+                "role": "Activity classification (TF-IDF + Logistic Regression)",
+            },
+            "isolation_forest": {
+                "enabled": self.enabled_providers.get("isolation_forest", True),
+                "configured": True,
+                "available": self.enabled_providers.get("isolation_forest", True),
+                "role": "Anomaly detection (Isolation Forest)",
+            },
+            "risk_engine": {
+                "enabled": self.enabled_providers.get("risk_engine", True),
+                "configured": True,
+                "available": self.enabled_providers.get("risk_engine", True),
+                "role": "Risk calculation (0-100)",
+            },
+            "ocr_matcher": {
+                "enabled": self.enabled_providers.get("ocr_matcher", True),
+                "configured": True,
+                "available": self.enabled_providers.get("ocr_matcher", True),
+                "role": "Timetable extraction (Tesseract OCR)",
+            },
+            "gemini": {
+                "enabled": self.enabled_providers.get("gemini", True),
+                "configured": gemini_cfg,
+                "available": self.enabled_providers.get("gemini", True) and gemini_cfg,
+                "role": "External LLM (Google Gemini)",
+            },
+            "groq": {
+                "enabled": self.enabled_providers.get("groq", True),
+                "configured": groq_cfg,
+                "available": self.enabled_providers.get("groq", True) and groq_cfg,
+                "role": "External LLM (Groq)",
+            },
+        }
+
+    def get_routing_stats(self) -> dict[str, Any]:
+        """Return recorded provider usage counts and last provider per task."""
+        with self._lock:
+            return {
+                "primary_llm": self.primary_llm,
+                "fallback_llm": self.fallback_llm,
+                "last_provider_by_task": dict(self._last_provider_by_task),
+                "provider_usage_counts": dict(self._provider_usage_counts),
+            }
 
     def _cache_key(self, task_type: str, payload: dict[str, Any]) -> str:
         raw = json.dumps({"task": task_type, "payload": payload}, sort_keys=True, default=str)
@@ -134,15 +209,23 @@ class AIOrchestrator:
                 res = self._handle_admin_recommendations(payload)
             elif task_type == "admin_qa":
                 res = self._handle_admin_qa(payload)
+            elif task_type == "immediate_security_decision":
+                res = self._handle_immediate_security_decision(payload)
             else:
                 res = self._handle_ocr_postprocess(payload)
 
+            provider_used = str(res.get("provider") or "unknown")
+            res["task"] = task_type
+            res["generated_by"] = provider_used
             res["cached"] = False
             res["latency_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+            with self._lock:
+                self._last_provider_by_task[task_type] = provider_used
+                self._provider_usage_counts[provider_used] = self._provider_usage_counts.get(provider_used, 0) + 1
             _LOGGER.info(
                 "AI task=%s provider=%s outcome=success cached=%s latency_ms=%.2f",
                 task_type,
-                res.get("provider", "unknown"),
+                provider_used,
                 res["cached"],
                 res["latency_ms"],
             )
@@ -208,18 +291,37 @@ class AIOrchestrator:
         )
         return {"ok": True, "provider": "risk_engine", "risk_score": score, "risk_factors": factors}
 
+    def _handle_immediate_security_decision(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Make immediate security decisions strictly via local rules and ML, never external LLMs."""
+        rule_hit = bool(payload.get("rule_matched", False))
+        risk_score = int(payload.get("risk_score", 0) or 0)
+        ml_conf = float(payload.get("ml_confidence", 0.0) or 0.0)
+        threshold = float(payload.get("confidence_threshold", 0.65) or 0.65)
+        create_incident = rule_hit or (risk_score >= 60 and ml_conf >= threshold)
+        return {
+            "ok": True,
+            "provider": "local_rules_and_ml",
+            "create_incident": create_incident,
+            "needs_review": (not create_incident) and (risk_score >= 40 or ml_conf >= 0.45),
+        }
+
     def _try_llm_with_fallback(self, payload: dict[str, Any], primary: str, fallback: str) -> tuple[str | None, str]:
+        providers = {"gemini": self._gemini, "groq": self._groq}
         for cand in (primary, fallback):
             if cand in {"gemini", "groq"} and self.enabled_providers.get(cand, True):
                 try:
-                    text = self._llm_fn(
-                        category=str(payload.get("category") or "policy"),
-                        app_name=str(payload.get("app_name") or ""),
-                        window_title=str(payload.get("window_title") or ""),
-                        domain=payload.get("domain"),
-                        risk_score=int(payload.get("risk_score", 0)),
-                        provider=cand,
-                    )
+                    if self._llm_fn is not explain_incident_optional:
+                        text = self._llm_fn(
+                            category=str(payload.get("category") or "policy"),
+                            app_name=str(payload.get("app_name") or ""),
+                            window_title=str(payload.get("window_title") or ""),
+                            domain=payload.get("domain"),
+                            risk_score=int(payload.get("risk_score", 0)),
+                            provider=cand,
+                        )
+                    else:
+                        prov = providers[cand]
+                        text = prov.explain_incident(payload) if prov.is_configured() else None
                     if text:
                         return text, cand
                 except Exception as exc:

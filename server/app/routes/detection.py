@@ -7,6 +7,7 @@ from bson import ObjectId
 from flask import Blueprint, g, redirect, render_template, request, url_for
 
 from app.ai.classifier import rollback_classifier, train_classifier
+from app.ai.orchestrator import get_ai_orchestrator
 from app.models.db import get_db
 from app.security.decorators import permission_required
 from app.security.validators import ValidationError, require_string, validate_choice
@@ -35,6 +36,7 @@ def rules_index():
     whitelists = list(db["lab_whitelists"].find({}).sort("lab_code", 1))
     labs = get_labs_for_user(g.current_user)
     cfg = get_detection_settings(db)
+    provider_availability = get_ai_orchestrator().get_provider_availability()
     return render_template(
         "detection/rules.html",
         domains=domains,
@@ -43,6 +45,7 @@ def rules_index():
         labs=labs,
         categories=RESTRICTED_CATEGORIES,
         cfg=cfg,
+        provider_availability=provider_availability,
         error=request.args.get("error"),
         message=request.args.get("message"),
     )
@@ -256,6 +259,11 @@ def detection_settings_save():
             ("none", "gemini", "groq"),
             "llm_provider",
         )
+        llm_fallback = validate_choice(
+            (request.form.get("llm_fallback_provider") or "none").strip().lower(),
+            ("none", "gemini", "groq"),
+            "llm_fallback_provider",
+        )
         selected_cats = [
             c for c in request.form.getlist("restricted_categories") if c in RESTRICTED_CATEGORIES
         ]
@@ -271,9 +279,11 @@ def detection_settings_save():
             "auto_close_tabs_enabled": request.form.get("auto_close_tabs_enabled") == "on",
             "warn_before_close": request.form.get("warn_before_close") == "on",
             "llm_provider": llm_prov,
+            "llm_fallback_provider": llm_fallback,
             "restricted_categories": selected_cats,
         }
     )
+    get_ai_orchestrator().configure_llm_routing(primary_llm=llm_prov, fallback_llm=llm_fallback)
     log_event(
         actor_id=g.current_user.get("_id"),
         action="detection_settings_updated",

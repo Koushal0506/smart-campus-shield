@@ -60,6 +60,7 @@ def get_detection_settings(db: Database | None = None) -> dict[str, Any]:
         "auto_close_tabs_enabled": True,
         "warn_before_close": True,
         "llm_provider": "none",
+        "llm_fallback_provider": "none",
     }
     doc = target_db["settings"].find_one({"key": "detection_config"})
     if doc and isinstance(doc.get("value"), dict):
@@ -542,6 +543,8 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
         emit_incident_notification(inc_doc)
         queue_incident_notification(inc_doc, db=target_db)
 
+        llm_provider = str(cfg.get("llm_provider", "none"))
+        llm_fallback = str(cfg.get("llm_fallback_provider", "none"))
         # Enrich significant incidents with optional LLM explanation asynchronously so
         # an unavailable or slow external LLM never delays real-time detection.
         if risk_score >= 60 and llm_provider in {"gemini", "groq"}:
@@ -554,6 +557,7 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
                 risk_score=risk_score,
                 base_explanation=base_explanation,
                 llm_provider=llm_provider,
+                fallback_provider=llm_fallback,
             )
 
     return created_incidents
@@ -569,22 +573,37 @@ def _enqueue_llm_enrichment(
     risk_score: int,
     base_explanation: str,
     llm_provider: str,
+    fallback_provider: str = "none",
 ) -> None:
     def _worker() -> None:
         try:
-            enriched = generate_significant_incident_explanation(
-                category=category,
-                app_name=app_name,
-                window_title=window_title,
-                domain=domain,
-                risk_score=risk_score,
-                base_explanation=base_explanation,
-                llm_provider=llm_provider,
+            from app.ai.orchestrator import get_ai_orchestrator
+
+            orch = get_ai_orchestrator()
+            res = orch.dispatch(
+                "explain_incident",
+                {
+                    "category": category,
+                    "app_name": app_name,
+                    "window_title": window_title,
+                    "domain": domain,
+                    "risk_score": risk_score,
+                    "base_explanation": base_explanation,
+                    "llm_provider": llm_provider,
+                    "fallback_provider": fallback_provider,
+                },
             )
+            enriched = str(res.get("explanation") or base_explanation)
             if enriched and enriched != base_explanation:
                 get_db()["incidents"].update_one(
                     {"_id": incident_id},
-                    {"$set": {"ai_explanation": enriched, "updated_at": datetime.now(timezone.utc)}},
+                    {
+                        "$set": {
+                            "ai_explanation": enriched,
+                            "ai_explanation_provider": res.get("provider", "local_fallback"),
+                            "updated_at": datetime.now(timezone.utc),
+                        }
+                    },
                 )
         except Exception as exc:
             _LOGGER.debug("Async LLM enrichment skipped: %s", exc)

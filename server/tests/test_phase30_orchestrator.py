@@ -23,6 +23,7 @@ def test_supported_ai_tasks_present():
         "admin_recommendations",
         "admin_qa",
         "ocr_postprocess",
+        "immediate_security_decision",
     }
 
 

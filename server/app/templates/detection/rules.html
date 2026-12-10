@@ -103,10 +103,18 @@
       <input id="cfg-cd" name="cooldown_minutes" type="number" min="0" max="120" value="{{ cfg.cooldown_minutes }}" class="form-control form-control-sm" />
     </div>
     <div class="col-12 col-md-2">
-      <label for="cfg-llm" class="form-label small">LLM Explainer</label>
+      <label for="cfg-llm" class="form-label small">Preferred LLM</label>
       <select id="cfg-llm" name="llm_provider" class="form-select form-select-sm">
         {% for p in ('none', 'gemini', 'groq') %}
           <option value="{{ p }}" {% if cfg.llm_provider == p %}selected{% endif %}>{{ p }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-2">
+      <label for="cfg-llm-fb" class="form-label small">Fallback LLM</label>
+      <select id="cfg-llm-fb" name="llm_fallback_provider" class="form-select form-select-sm">
+        {% for p in ('none', 'gemini', 'groq') %}
+          <option value="{{ p }}" {% if cfg.get('llm_fallback_provider', 'none') == p %}selected{% endif %}>{{ p }}</option>
         {% endfor %}
       </select>
     </div>
@@ -132,6 +140,16 @@
         </div>
       {% endfor %}
     </div>
+    {% if provider_availability %}
+    <div class="col-12 mt-2 pt-2 border-top">
+      <span class="small text-muted me-2">AI Provider Availability:</span>
+      {% for name, info in provider_availability.items() %}
+        <span class="badge {% if info.available %}bg-success{% elif not info.enabled %}bg-secondary{% else %}bg-warning text-dark{% endif %} me-1">
+          {{ name }}: {% if info.available %}Available{% elif not info.enabled %}Disabled{% else %}Not Configured{% endif %}
+        </span>
+      {% endfor %}
+    </div>
+    {% endif %}
   </form>
 </div>
 {% endblock %}
