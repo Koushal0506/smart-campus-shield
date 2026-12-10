@@ -4,8 +4,13 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from pymongo import ASCENDING, DESCENDING
+from pymongo.database import Database
 
 from app.models.db import get_db
+from app.services.device_service import compute_online_status
+from app.services.incident_service import list_incidents_filtered
+from app.services.timetable_service import DAY_NAMES, get_active_entry, get_college_timezone
 
 
 def get_admin_summary() -> dict[str, int]:
@@ -89,4 +94,86 @@ def get_admin_charts() -> dict[str, dict[str, list[Any]]]:
             "labels": lab_labels,
             "counts": lab_counts,
         },
+    }
+
+
+def get_faculty_dashboard_data(user: dict[str, Any], db: Database | None = None) -> dict[str, Any]:
+    """Assemble real-time faculty classes, lab computers, assigned incidents, and scoped activity."""
+    target_db = db if db is not None else get_db()
+    now = datetime.now(timezone.utc)
+    local_dt = now.astimezone(get_college_timezone())
+    local_date = local_dt.strftime("%Y-%m-%d")
+    dow = local_dt.weekday()
+    local_hhmm = local_dt.strftime("%H:%M")
+
+    fac_doc = target_db["faculty"].find_one({"user_id": user.get("_id"), "is_active": True})
+    current_classes: list[dict[str, Any]] = []
+    upcoming_classes: list[dict[str, Any]] = []
+    active_lab_codes: set[str] = set(user.get("assigned_labs") or [])
+
+    if fac_doc is not None:
+        approved_tts = {
+            t["_id"]: t
+            for t in target_db["timetables"].find(
+                {
+                    "status": "approved",
+                    "effective_from": {"$lte": local_date},
+                    "effective_to": {"$gte": local_date},
+                }
+            )
+        }
+        entries = list(
+            target_db["timetable_entries"]
+            .find({"timetable_id": {"$in": list(approved_tts.keys())}, "faculty_id": fac_doc["_id"]})
+            .sort([("day_of_week", ASCENDING), ("start_time", ASCENDING)])
+        )
+        for e in entries:
+            tt = approved_tts[e["timetable_id"]]
+            lab_code = e.get("lab_code")
+            if e["day_of_week"] == dow:
+                active = get_active_entry(tt["branch"], tt["section"], lab_code, now, db=target_db)
+                if active.get("status") in {"scheduled", "substituted"} and active.get("entry", {}).get("_id") == e["_id"]:
+                    current_classes.append({**e, "branch": tt["branch"], "section": tt["section"], "status": active["status"]})
+                    if lab_code:
+                        active_lab_codes.add(lab_code)
+                    continue
+                if e["start_time"] > local_hhmm:
+                    upcoming_classes.append({**e, "branch": tt["branch"], "section": tt["section"], "day_name": DAY_NAMES[e["day_of_week"]]})
+            elif e["day_of_week"] > dow:
+                upcoming_classes.append({**e, "branch": tt["branch"], "section": tt["section"], "day_name": DAY_NAMES[e["day_of_week"]]})
+
+    # Relevant lab computers.
+    devices: list[dict[str, Any]] = []
+    if active_lab_codes:
+        devices = list(
+            target_db["devices"]
+            .find(
+                {"lab_code": {"$in": list(active_lab_codes)}, "is_deleted": {"$ne": True}},
+                {"api_key_hash": 0},
+            )
+            .sort("hostname", ASCENDING)
+        )
+        for d in devices:
+            d["online_status"] = compute_online_status(d, now=now)
+
+    # Assigned incidents.
+    incidents = list_incidents_filtered(user, page=1, per_page=15, db=target_db)["items"]
+
+    # Scoped activity history for relevant devices.
+    device_ids = [d["device_id"] for d in devices]
+    scoped_activity: list[dict[str, Any]] = []
+    if device_ids:
+        scoped_activity = list(
+            target_db["activity"]
+            .find({"device_id": {"$in": device_ids}}, {"_id": 0, "idempotency_key": 0})
+            .sort("timestamp", DESCENDING)
+            .limit(20)
+        )
+
+    return {
+        "current_classes": current_classes,
+        "upcoming_classes": upcoming_classes[:10],
+        "devices": devices,
+        "incidents": incidents,
+        "scoped_activity": scoped_activity,
     }

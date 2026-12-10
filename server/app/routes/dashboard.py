@@ -6,7 +6,7 @@ from flask import Blueprint, g, jsonify, redirect, render_template, url_for
 
 from app.extensions import limiter
 from app.security.decorators import login_required_custom, permission_required, roles_required
-from app.services.dashboard_service import get_admin_charts, get_admin_summary
+from app.services.dashboard_service import get_admin_charts, get_admin_summary, get_faculty_dashboard_data
 from app.services.email_service import is_smtp_configured
 
 dashboard_bp = Blueprint("dashboard", __name__)
@@ -47,8 +47,9 @@ def admin_dashboard():
 @dashboard_bp.get("/faculty/dashboard")
 @roles_required("faculty")
 def faculty_dashboard():
-    """Render the faculty dashboard shell with honest empty states."""
-    return render_template("dashboards/faculty.html", assigned_labs=g.current_user.get("assigned_labs", []))
+    """Render the faculty dashboard with real classes, lab computers, incidents, and activity."""
+    data = get_faculty_dashboard_data(g.current_user)
+    return render_template("dashboards/faculty.html", data=data)
 
 
 @dashboard_bp.get("/lab/dashboard")

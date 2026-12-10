@@ -162,6 +162,89 @@
   {% endif %}
 </div>
 
+<div class="scs-card p-3 mb-4">
+  <h2 class="h6 fw-bold mb-3">Device Control Panel (6 Whitelisted Commands)</h2>
+  <div class="row g-2 mb-3">
+    <div class="col-12 col-md-4">
+      <form id="cmd-warn-form" method="post" action="{{ url_for('commands.commands_issue') }}" class="d-flex gap-1">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="device_id" value="{{ device.device_id }}" />
+        <input type="hidden" name="type" value="warn" />
+        <input type="hidden" name="next" value="{{ url_for('devices.device_detail', device_id=device.device_id) }}" />
+        <input name="message" maxlength="200" class="form-control form-control-sm" placeholder="Warning message..." aria-label="Warning message" required />
+        <button type="button" class="btn btn-warning btn-sm"
+                onclick="SCS.confirmAction({title:'Warn {{ device.device_id }}', message:'Display warning banner on {{ device.device_id }}?', onConfirm: function(){ document.getElementById('cmd-warn-form').submit(); }})">Warn</button>
+      </form>
+    </div>
+    <div class="col-12 col-md-4">
+      <form id="cmd-kill-form" method="post" action="{{ url_for('commands.commands_issue') }}" class="d-flex gap-1">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="device_id" value="{{ device.device_id }}" />
+        <input type="hidden" name="type" value="kill_process" />
+        <input type="hidden" name="next" value="{{ url_for('devices.device_detail', device_id=device.device_id) }}" />
+        <input name="process_name" class="form-control form-control-sm" placeholder="Exact process (e.g. steam.exe)" aria-label="Process name" required />
+        <button type="button" class="btn btn-danger btn-sm"
+                onclick="SCS.confirmAction({title:'Kill Process on {{ device.device_id }}', message:'Terminate the specified process on {{ device.device_id }}?', onConfirm: function(){ document.getElementById('cmd-kill-form').submit(); }})">Kill</button>
+      </form>
+    </div>
+    <div class="col-12 col-md-4 d-flex gap-1">
+      <form id="cmd-lock-form" method="post" action="{{ url_for('commands.commands_issue') }}" class="d-flex gap-1 flex-grow-1">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="device_id" value="{{ device.device_id }}" />
+        <input type="hidden" name="type" value="lock" />
+        <input type="hidden" name="next" value="{{ url_for('devices.device_detail', device_id=device.device_id) }}" />
+        <input name="duration_minutes" type="number" min="1" max="120" value="5" class="form-control form-control-sm" aria-label="Lock duration minutes" required />
+        <button type="button" class="btn btn-outline-danger btn-sm"
+                onclick="SCS.confirmAction({title:'Lock {{ device.device_id }}', message:'Activate soft-lock overlay on {{ device.device_id }}?', onConfirm: function(){ document.getElementById('cmd-lock-form').submit(); }})">Lock</button>
+      </form>
+      <form id="cmd-unlock-form" method="post" action="{{ url_for('commands.commands_issue') }}" class="m-0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="device_id" value="{{ device.device_id }}" />
+        <input type="hidden" name="type" value="unlock" />
+        <input type="hidden" name="next" value="{{ url_for('devices.device_detail', device_id=device.device_id) }}" />
+        <button type="button" class="btn btn-outline-success btn-sm"
+                onclick="SCS.confirmAction({title:'Unlock {{ device.device_id }}', message:'Send unlock command to {{ device.device_id }}?', onConfirm: function(){ document.getElementById('cmd-unlock-form').submit(); }})">Unlock</button>
+      </form>
+    </div>
+    {% if can_block %}
+    <div class="col-12 col-md-6">
+      <form id="cmd-block-form" method="post" action="{{ url_for('commands.commands_issue') }}" class="d-flex gap-1">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="device_id" value="{{ device.device_id }}" />
+        <input type="hidden" name="type" value="block_domain" />
+        <input type="hidden" name="next" value="{{ url_for('devices.device_detail', device_id=device.device_id) }}" />
+        <input name="domain" class="form-control form-control-sm" placeholder="Domain to block (e.g. twitch.tv)" aria-label="Domain to block" required />
+        <button type="button" class="btn btn-outline-warning btn-sm"
+                onclick="SCS.confirmAction({title:'Block Domain on {{ device.device_id }}', message:'Block this domain in Chrome extension on {{ device.device_id }}?', onConfirm: function(){ document.getElementById('cmd-block-form').submit(); }})">Block Domain</button>
+      </form>
+    </div>
+    <div class="col-12 col-md-6">
+      <form id="cmd-unblock-form" method="post" action="{{ url_for('commands.commands_issue') }}" class="d-flex gap-1">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="device_id" value="{{ device.device_id }}" />
+        <input type="hidden" name="type" value="unblock_domain" />
+        <input type="hidden" name="next" value="{{ url_for('devices.device_detail', device_id=device.device_id) }}" />
+        <input name="domain" class="form-control form-control-sm" placeholder="Domain to unblock" aria-label="Domain to unblock" required />
+        <button type="button" class="btn btn-outline-secondary btn-sm"
+                onclick="SCS.confirmAction({title:'Unblock Domain on {{ device.device_id }}', message:'Unblock this domain on {{ device.device_id }}?', onConfirm: function(){ document.getElementById('cmd-unblock-form').submit(); }})">Unblock Domain</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if device_commands %}
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th>ID</th><th>Type</th><th>Params</th><th>Status</th><th>Detail</th></tr></thead>
+    <tbody>{% for c in device_commands %}<tr>
+      <td><code>{{ c.command_id }}</code></td><td><code>{{ c.type }}</code></td><td class="small"><code>{{ c.params }}</code></td>
+      <td><code>{{ c.status }}</code></td><td class="small text-muted">{{ c.result_detail or '-' }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}
+    {{ empty_state("No commands issued to this device", "Commands queued for this workstation will appear here.") }}
+  {% endif %}
+</div>
+
 <div class="row g-3 mb-4">
   <div class="col-12 col-lg-6">
     <div class="scs-card p-3 h-100">
@@ -264,6 +347,89 @@
   {% endif %}
   {% else %}
     {{ empty_state("No activity recorded yet", "Activity samples submitted by this workstation will appear here.") }}
+  {% endif %}
+</div>
+
+<div class="scs-card p-3 mb-4">
+  <h2 class="h6 fw-bold mb-3">Device Control Panel (6 Whitelisted Commands)</h2>
+  <div class="row g-2 mb-3">
+    <div class="col-12 col-md-4">
+      <form id="cmd-warn-form" method="post" action="{{ url_for('commands.commands_issue') }}" class="d-flex gap-1">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="device_id" value="{{ device.device_id }}" />
+        <input type="hidden" name="type" value="warn" />
+        <input type="hidden" name="next" value="{{ url_for('devices.device_detail', device_id=device.device_id) }}" />
+        <input name="message" maxlength="200" class="form-control form-control-sm" placeholder="Warning message..." aria-label="Warning message" required />
+        <button type="button" class="btn btn-warning btn-sm"
+                onclick="SCS.confirmAction({title:'Warn {{ device.device_id }}', message:'Display warning banner on {{ device.device_id }}?', onConfirm: function(){ document.getElementById('cmd-warn-form').submit(); }})">Warn</button>
+      </form>
+    </div>
+    <div class="col-12 col-md-4">
+      <form id="cmd-kill-form" method="post" action="{{ url_for('commands.commands_issue') }}" class="d-flex gap-1">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="device_id" value="{{ device.device_id }}" />
+        <input type="hidden" name="type" value="kill_process" />
+        <input type="hidden" name="next" value="{{ url_for('devices.device_detail', device_id=device.device_id) }}" />
+        <input name="process_name" class="form-control form-control-sm" placeholder="Exact process (e.g. steam.exe)" aria-label="Process name" required />
+        <button type="button" class="btn btn-danger btn-sm"
+                onclick="SCS.confirmAction({title:'Kill Process on {{ device.device_id }}', message:'Terminate the specified process on {{ device.device_id }}?', onConfirm: function(){ document.getElementById('cmd-kill-form').submit(); }})">Kill</button>
+      </form>
+    </div>
+    <div class="col-12 col-md-4 d-flex gap-1">
+      <form id="cmd-lock-form" method="post" action="{{ url_for('commands.commands_issue') }}" class="d-flex gap-1 flex-grow-1">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="device_id" value="{{ device.device_id }}" />
+        <input type="hidden" name="type" value="lock" />
+        <input type="hidden" name="next" value="{{ url_for('devices.device_detail', device_id=device.device_id) }}" />
+        <input name="duration_minutes" type="number" min="1" max="120" value="5" class="form-control form-control-sm" aria-label="Lock duration minutes" required />
+        <button type="button" class="btn btn-outline-danger btn-sm"
+                onclick="SCS.confirmAction({title:'Lock {{ device.device_id }}', message:'Activate soft-lock overlay on {{ device.device_id }}?', onConfirm: function(){ document.getElementById('cmd-lock-form').submit(); }})">Lock</button>
+      </form>
+      <form id="cmd-unlock-form" method="post" action="{{ url_for('commands.commands_issue') }}" class="m-0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="device_id" value="{{ device.device_id }}" />
+        <input type="hidden" name="type" value="unlock" />
+        <input type="hidden" name="next" value="{{ url_for('devices.device_detail', device_id=device.device_id) }}" />
+        <button type="button" class="btn btn-outline-success btn-sm"
+                onclick="SCS.confirmAction({title:'Unlock {{ device.device_id }}', message:'Send unlock command to {{ device.device_id }}?', onConfirm: function(){ document.getElementById('cmd-unlock-form').submit(); }})">Unlock</button>
+      </form>
+    </div>
+    {% if can_block %}
+    <div class="col-12 col-md-6">
+      <form id="cmd-block-form" method="post" action="{{ url_for('commands.commands_issue') }}" class="d-flex gap-1">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="device_id" value="{{ device.device_id }}" />
+        <input type="hidden" name="type" value="block_domain" />
+        <input type="hidden" name="next" value="{{ url_for('devices.device_detail', device_id=device.device_id) }}" />
+        <input name="domain" class="form-control form-control-sm" placeholder="Domain to block (e.g. twitch.tv)" aria-label="Domain to block" required />
+        <button type="button" class="btn btn-outline-warning btn-sm"
+                onclick="SCS.confirmAction({title:'Block Domain on {{ device.device_id }}', message:'Block this domain in Chrome extension on {{ device.device_id }}?', onConfirm: function(){ document.getElementById('cmd-block-form').submit(); }})">Block Domain</button>
+      </form>
+    </div>
+    <div class="col-12 col-md-6">
+      <form id="cmd-unblock-form" method="post" action="{{ url_for('commands.commands_issue') }}" class="d-flex gap-1">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="device_id" value="{{ device.device_id }}" />
+        <input type="hidden" name="type" value="unblock_domain" />
+        <input type="hidden" name="next" value="{{ url_for('devices.device_detail', device_id=device.device_id) }}" />
+        <input name="domain" class="form-control form-control-sm" placeholder="Domain to unblock" aria-label="Domain to unblock" required />
+        <button type="button" class="btn btn-outline-secondary btn-sm"
+                onclick="SCS.confirmAction({title:'Unblock Domain on {{ device.device_id }}', message:'Unblock this domain on {{ device.device_id }}?', onConfirm: function(){ document.getElementById('cmd-unblock-form').submit(); }})">Unblock Domain</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if device_commands %}
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th>ID</th><th>Type</th><th>Params</th><th>Status</th><th>Detail</th></tr></thead>
+    <tbody>{% for c in device_commands %}<tr>
+      <td><code>{{ c.command_id }}</code></td><td><code>{{ c.type }}</code></td><td class="small"><code>{{ c.params }}</code></td>
+      <td><code>{{ c.status }}</code></td><td class="small text-muted">{{ c.result_detail or '-' }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}
+    {{ empty_state("No commands issued to this device", "Commands queued for this workstation will appear here.") }}
   {% endif %}
 </div>
 {% endblock %}

@@ -14,6 +14,7 @@ from app.services.activity_service import (
     query_device_activity,
 )
 from app.services.audit_service import log_event
+from app.services.command_service import list_commands_filtered
 from app.services.device_service import (
     clear_device_tamper,
     compute_device_health,
@@ -243,17 +244,23 @@ def device_detail(device_id: str):
     labs = get_labs_for_user(g.current_user)
     branches, sections = get_allowed_branches_and_sections()
     can_manage = role_has_permission(g.current_user.get("role"), "devices.manage")
+    can_block = role_has_permission(g.current_user.get("role"), "commands.block_domain")
+    device_commands = list_commands_filtered(
+        g.current_user, device_id=device["device_id"], page=1, per_page=10
+    )["items"]
     return render_template(
         "devices/detail.html",
         device=device,
         health=health,
         activity_data=activity_data,
         top_summary=top_summary,
+        device_commands=device_commands,
         date_filters={"start": start_raw, "end": end_raw},
         labs=labs,
         branches=branches,
         sections=sections,
         can_manage=can_manage,
+        can_block=can_block,
         error=request.args.get("error") or date_error,
         message=request.args.get("message"),
     )

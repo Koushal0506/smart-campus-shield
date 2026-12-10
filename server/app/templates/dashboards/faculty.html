@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/macros.html" import empty_state %}
+{% from "components/macros.html" import empty_state, status_badge %}
 {% block title %}Faculty Dashboard - Smart Campus Shield AI{% endblock %}
 {% block breadcrumb %}
 <nav aria-label="breadcrumb" class="mb-3">
@@ -11,24 +11,109 @@
 {% block content %}
 <h1 class="h4 fw-bold mb-3">Faculty Workspace</h1>
 
-<div class="row g-3">
-  <div class="col-12 col-lg-4">
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-6">
     <div class="scs-card p-3 h-100">
-      <h2 class="h6 fw-bold mb-3">My Classes</h2>
-      {{ empty_state("No scheduled classes yet", "Approved timetable slots assigned to you will appear here after timetable OCR and approval (Phases 10-11).") }}
+      <h2 class="h6 fw-bold mb-2">Current Classes</h2>
+      {% if data.current_classes %}
+        <div class="table-responsive"><table class="table table-sm mb-0">
+          <thead><tr><th>Time</th><th>Subject</th><th>Section</th><th>Lab</th><th>Status</th></tr></thead>
+          <tbody>{% for c in data.current_classes %}<tr>
+            <td>{{ c.start_time }}-{{ c.end_time }}</td><td><code>{{ c.subject_code }}</code></td>
+            <td>{{ c.branch }} {{ c.section }}</td><td>{{ c.lab_code or "-" }}</td><td><code>{{ c.status }}</code></td>
+          </tr>{% endfor %}</tbody>
+        </table></div>
+      {% else %}
+        {{ empty_state("No active class right now", "Approved timetable slots matching the current time will appear here.") }}
+      {% endif %}
     </div>
   </div>
-  <div class="col-12 col-lg-4">
+
+  <div class="col-12 col-lg-6">
     <div class="scs-card p-3 h-100">
-      <h2 class="h6 fw-bold mb-3">Live Lab Computers</h2>
-      {{ empty_state("No active lab workstations", "Live workstation status for your scheduled lab will appear here once agents connect (Phases 5-6).") }}
+      <h2 class="h6 fw-bold mb-2">Upcoming Classes (This Week)</h2>
+      {% if data.upcoming_classes %}
+        <div class="table-responsive"><table class="table table-sm mb-0">
+          <thead><tr><th>Day</th><th>Time</th><th>Subject</th><th>Section</th><th>Lab</th></tr></thead>
+          <tbody>{% for c in data.upcoming_classes %}<tr>
+            <td>{{ c.day_name }}</td><td>{{ c.start_time }}-{{ c.end_time }}</td>
+            <td><code>{{ c.subject_code }}</code></td><td>{{ c.branch }} {{ c.section }}</td><td>{{ c.lab_code or "-" }}</td>
+          </tr>{% endfor %}</tbody>
+        </table></div>
+      {% else %}
+        {{ empty_state("No upcoming classes", "Approved future slots for your faculty profile will appear here.") }}
+      {% endif %}
     </div>
   </div>
-  <div class="col-12 col-lg-4">
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-5">
     <div class="scs-card p-3 h-100">
-      <h2 class="h6 fw-bold mb-3">Alerts</h2>
-      {{ empty_state("No assigned alerts", "Restricted-activity alerts attributed to your lab slot will appear here after detection is enabled (Phases 7-11).") }}
+      <h2 class="h6 fw-bold mb-2">Relevant Lab Computers ({{ data.devices|length }})</h2>
+      {% if data.devices %}
+        <div class="table-responsive"><table class="table table-sm mb-0">
+          <thead><tr><th>Device</th><th>Hostname</th><th>Status</th><th></th></tr></thead>
+          <tbody>{% for d in data.devices %}<tr>
+            <td><code>{{ d.device_id }}</code></td><td>{{ d.hostname }}</td>
+            <td>{{ status_badge(d.online_status|capitalize, d.online_status) }}</td>
+            <td><a href="{{ url_for('devices.device_detail', device_id=d.device_id) }}" class="btn btn-outline-primary btn-sm">Control</a></td>
+          </tr>{% endfor %}</tbody>
+        </table></div>
+      {% else %}
+        {{ empty_state("No active lab workstations", "Workstations in your active class lab or assigned labs will appear here.") }}
+      {% endif %}
     </div>
   </div>
+
+  <div class="col-12 col-lg-7">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-2">Assigned Incidents ({{ data.incidents|length }})</h2>
+      {% if data.incidents %}
+        <div class="table-responsive"><table class="table table-sm mb-0">
+          <thead><tr><th>Device</th><th>Category</th><th>Risk</th><th>Status</th><th>Quick Action</th></tr></thead>
+          <tbody>{% for inc in data.incidents %}<tr>
+            <td><a href="{{ url_for('incidents.incident_detail', incident_id=inc._id) }}"><code>{{ inc.device_id }}</code></a></td>
+            <td>{{ inc.category }}</td>
+            <td>{{ status_badge(inc.risk_score|string, inc.severity) }}</td>
+            <td><code>{{ inc.status }}</code></td>
+            <td>
+              {% if inc.status == 'open' %}
+              <form method="post" action="{{ url_for('incidents.incident_transition', incident_id=inc._id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="hidden" name="status" value="acknowledged" />
+                <button class="btn btn-outline-primary btn-sm">Acknowledge</button>
+              </form>
+              {% endif %}
+              {% if inc.status in ['open', 'acknowledged'] %}
+              <form method="post" action="{{ url_for('incidents.incident_transition', incident_id=inc._id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="hidden" name="status" value="admin_intervention_requested" />
+                <button class="btn btn-outline-warning btn-sm">Request Admin</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>{% endfor %}</tbody>
+        </table></div>
+      {% else %}
+        {{ empty_state("No assigned incidents", "Incidents attributed to your class or assigned labs will appear here.") }}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="scs-card p-3">
+  <h2 class="h6 fw-bold mb-2">Scoped Activity History ({{ data.scoped_activity|length }})</h2>
+  {% if data.scoped_activity %}
+    <div class="table-responsive"><table class="table table-sm mb-0">
+      <thead><tr><th>Device</th><th>App</th><th>Domain</th><th>Time (UTC)</th></tr></thead>
+      <tbody>{% for a in data.scoped_activity %}<tr>
+        <td><code>{{ a.device_id }}</code></td><td>{{ a.app_name }}</td><td>{{ a.registrable_domain or "-" }}</td>
+        <td class="small text-muted">{{ a.timestamp.strftime('%Y-%m-%d %H:%M:%S') if a.timestamp else '-' }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  {% else %}
+    {{ empty_state("No recent scoped activity", "Recent telemetry from your lab workstations will appear here.") }}
+  {% endif %}
 </div>
 {% endblock %}
