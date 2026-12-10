@@ -15,6 +15,7 @@ from app.logging_config import configure_logging
 from app.models.db import init_db
 from app.models.indexes import ensure_indexes
 from app.routes.admin_users import admin_users_bp
+from app.routes.agent_api import agent_bp
 from app.routes.auth import auth_bp
 from app.routes.dashboard import dashboard_bp
 from app.routes.health import health_bp
@@ -51,8 +52,9 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_users_bp)
     app.register_blueprint(dashboard_bp)
-    # Note for Phase 6: /api/agent/* blueprints authenticate via X-Device-Id + X-Api-Key
-    # headers (not browser cookies) and will be explicitly exempted with csrf.exempt(agent_bp).
+    app.register_blueprint(agent_bp)
+    # /api/agent/* endpoints authenticate via X-Device-Id + X-Api-Key headers (not cookies).
+    csrf.exempt(agent_bp)
     _register_context_processors(app)
     register_error_handlers(app)
     _register_cli_commands(app)

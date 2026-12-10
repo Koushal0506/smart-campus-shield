@@ -1,11 +1,11 @@
 # Development Progress Tracker — Smart Campus Shield AI
 
 ## Current Status Summary
-- **Active Phase:** Phase 4 — Professional Frontend and Dashboard Shell (`Implemented, awaiting verification`)
+- **Active Phase:** Phase 6 — Secure Agent API (Contract v2) and Simulator (`Implemented, awaiting verification`)
 - **API Contract Version:** `v2 (frozen)`
 - **Integration Status:** Not started (scheduled for Phase 23)
 - **Deployment Status:** Not deployed (local foundation only)
-- **Next Task:** Verify Phase 4 (login as Super Admin, check `/admin/dashboard`, viewports 360/768/1366, `pytest`), then begin **Phase 5: Lab & Device Registration + Hashed Device API Key Onboarding**.
+- **Next Task:** Verify Phase 6 (`pytest`, simulator smoke test), then proceed to **Phase 5** (Lab & Device Registration UI) or **Phase 7** (Rule-Based Detection & Risk Scoring).
 
 ---
 
@@ -24,7 +24,7 @@
 | **Phase 3** | Authentication, Argon2id Hashing, Sessions & RBAC | **Implemented, awaiting verification** |
 | **Phase 4** | Professional Frontend and Dashboard Shell | **Implemented, awaiting verification** |
 | **Phase 5** | Frozen Agent API Endpoints (Heartbeat, Activity, Event, Commands) | Pending |
-| **Phase 6** | Rule-Based Detection Engine & 2-Minute Continuous Activity Rule | Pending |
+| **Phase 6** | Secure Agent API (Contract v2) and Simulator | **Implemented, awaiting verification** |
 | **Phase 7** | Incident Deduplication, Cooldown & Risk Scoring (0–100) | Pending |
 | **Phase 8** | AI Dataset Preparation, TF-IDF + Logistic Regression Classifier | Pending |
 | **Phase 9** | IsolationForest Anomaly Detection & Model Evaluation Metrics | Pending |
@@ -63,6 +63,7 @@
 - MongoDB connection layer (`server/app/models/db.py`) and idempotent index CLI (`server/app/models/indexes.py`)
 - Authentication, Argon2id hashing, password policy, lockout, CSRF, NoSQL-safe validators, RBAC (`server/app/security/`, `server/app/models/user.py`, `server/app/services/user_service.py`, `server/app/services/audit_service.py`, `server/app/routes/auth.py`, `server/app/routes/admin_users.py`), and `flask create-super-admin` CLI
 - SOC frontend design system (`static/css/app.css`, `static/js/app.js`, vendored Bootstrap 5 & Chart.js), reusable Jinja macros, role-aware sidebar navigation, and real-data dashboard shells (`server/app/services/dashboard_service.py`, `server/app/routes/dashboard.py`)
+- Frozen Contract v2 Agent API (`server/app/routes/agent_api.py`, `server/app/security/agent_auth.py`, `server/app/services/agent_service.py`, `server/app/models/device.py`) and simulator (`tools/agent_simulator.py`)
 
 ---
 
@@ -95,3 +96,4 @@
 | 2026-12-10 | Phase 2 | Implemented Flask app factory, config validation, extensions, structured logging, JSON/HTML error handlers, `/api/health`, MongoDB connection layer, `ensure_indexes` + `flask ensure-indexes` CLI, `docs/DATABASE_SCHEMA.md`, and `pytest` suite. Set Phase 2 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 3 | Implemented Argon2id user model/service, password policy, login/logout/change-password with session regeneration & lockout, CSRF, NoSQL-safe validators, RBAC permissions/decorators, minimal user admin UI, `flask create-super-admin` CLI, `docs/PERMISSIONS.md`, and Phase 3 `pytest` suite. Set Phase 3 status to `Implemented, awaiting verification`. | Senior Software Architect |
 | 2026-12-10 | Phase 4 | Vendored Bootstrap 5 & Chart.js locally, created SOC CSS/JS design system, reusable component macros, restyled auth/admin/error templates, implemented role-aware sidebar & real-data dashboard shells/APIs (`/admin/dashboard`, `/faculty/dashboard`, `/lab/dashboard`, `/api/dashboard/*`), `docs/UI_CHECKLIST.md`, and Phase 4 `pytest` suite. Set Phase 4 status to `Implemented, awaiting verification`. | Senior Software Architect |
+| 2026-12-10 | Phase 6 | Implemented Contract v2 `/api/agent/*` blueprint (`heartbeat`, `activity`, `event`, `commands`, `commands/<id>/result`), constant-time SHA-256 device API key auth (`agent_auth.py`), explicit CSRF exemption, strict payload validation + query stripping, `device_events` logging, `tools/agent_simulator.py`, and Phase 6 `pytest` suite. Set Phase 6 status to `Implemented, awaiting verification`. | Senior Software Architect |

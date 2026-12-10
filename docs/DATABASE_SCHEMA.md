@@ -46,6 +46,9 @@ Stores registered college-owned lab workstations.
 | `username` | string | No | Latest reported Windows session username |
 | `agent_version` | string | No | Latest reported agent version |
 | `status` | string | Yes | `active`, `revoked`, or `offline` |
+| `is_deleted` | bool | Yes | Soft-delete flag (default `false`) |
+| `tamper_suspected` | bool | Yes | Set `true` when `tamper_suspected` event is received |
+| `tamper_last_at` | datetime (UTC) | No | Timestamp of latest tamper event |
 | `last_seen_at` | datetime (UTC) | No | Updated on heartbeat |
 | `created_at` | datetime (UTC) | Yes | Registration timestamp |
 
@@ -225,6 +228,19 @@ Stores recent failed authentication attempts for account lockout and brute-force
 | `identifier` | string | Yes | Normalized email/username or IP |
 | `timestamp` | datetime (UTC) | Yes | Attempt timestamp (24h TTL index) |
 | `success` | bool | Yes | Whether login succeeded |
+
+### 1.16 `device_events`
+Stores agent lifecycle and integrity events submitted via `POST /api/agent/event`.
+
+| Field | Type | Required | Notes |
+| :--- | :--- | :--- | :--- |
+| `_id` | ObjectId | Yes | Primary key |
+| `device_id` | string | Yes | Originating device (`devices.device_id`) |
+| `lab_code` | string | Yes | Resolved lab code |
+| `type` | string | Yes | `agent_started`, `agent_stopping`, `tamper_suspected`, `lock_overridden` |
+| `detail` | string | Yes | Event description |
+| `timestamp` | datetime (UTC) | Yes | Event timestamp reported by agent |
+| `received_at` | datetime (UTC) | Yes | Server receipt timestamp |
 
 ---
 

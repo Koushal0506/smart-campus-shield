@@ -84,6 +84,14 @@ def ensure_indexes(
         )
     )
 
+    # Device events: per-device lifecycle and tamper event history.
+    created.append(
+        target_db["device_events"].create_index(
+            [("device_id", ASCENDING), ("timestamp", DESCENDING)],
+            name="idx_device_events_device_ts",
+        )
+    )
+
     # Incidents: dashboard filtering by status and recency.
     created.append(
         target_db["incidents"].create_index(
