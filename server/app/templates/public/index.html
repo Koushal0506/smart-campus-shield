@@ -112,6 +112,11 @@
                  class="btn btn-primary btn-sm mt-2">
                 Download for {{ item.platform|capitalize }}
               </a>
+            {% elif item.platform == 'windows' and external_windows_url %}
+              <a href="{{ external_windows_url }}"
+                 class="btn btn-primary btn-sm mt-2" target="_blank" rel="noopener">
+                Download for Windows
+              </a>
             {% else %}
               <button type="button" class="btn btn-outline-secondary btn-sm mt-2" disabled>
                 Not Available Yet

@@ -10,3 +10,5 @@ logs/
 uploads/*
 !uploads/.gitkeep
 ml_models/*.joblib
+releases/windows/*.zip
+releases/*/*.exe

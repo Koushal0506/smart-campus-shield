@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, abort, g, render_template, request, send_file
+from flask import Blueprint, abort, current_app, g, render_template, request, send_file
 
 from app.extensions import limiter
 from app.services.release_service import (
@@ -23,7 +23,11 @@ def landing():
         platforms = get_platform_releases_overview()
     except Exception:
         platforms = []
-    return render_template("public/index.html", platforms=platforms)
+    ext_win_url = str(current_app.config.get("WINDOWS_AGENT_DOWNLOAD_URL") or "").strip()
+    if not ext_win_url:
+        import os
+        ext_win_url = str(os.environ.get("WINDOWS_AGENT_DOWNLOAD_URL") or "").strip()
+    return render_template("public/index.html", platforms=platforms, external_windows_url=ext_win_url)
 
 
 @public_bp.get("/download/<release_id>")
