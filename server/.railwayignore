@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+backups/
+logs/
+uploads/*
+!uploads/.gitkeep
+ml_models/*.joblib

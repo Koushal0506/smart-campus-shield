@@ -150,6 +150,9 @@ class ProductionConfig(BaseConfig):
     DEBUG: bool = False
     TESTING: bool = False
     SESSION_COOKIE_SECURE: bool = True
+    # Vercel reverse proxy preserves browser Referer host while rewriting Host to Railway;
+    # HMAC-signed CSRF tokens remain strictly enforced on all form/POST routes.
+    WTF_CSRF_SSL_STRICT: bool = False
     FAIL_FAST_ON_DB_ERROR: bool = True
 
     @classmethod
