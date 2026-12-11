@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify, request, send_file
 
 from app.extensions import limiter
 from app.security.agent_auth import agent_auth_required, agent_device_key_func
@@ -17,6 +17,12 @@ from app.services.agent_service import (
     validate_heartbeat_payload,
 )
 from app.services.detection_service import enqueue_detection_batch
+from app.services.release_service import (
+    get_platform_releases_overview,
+    record_download,
+    resolve_release_file,
+    sync_local_releases,
+)
 from app.services.student_service import enroll_device_with_credential
 
 agent_bp = Blueprint("agent_api", __name__, url_prefix="/api/agent")
@@ -129,3 +135,57 @@ def command_result(command_id: str):
     if not found:
         return jsonify({"ok": False, "error": "Command not found for this device."}), 404
     return jsonify({"ok": True}), 200
+
+
+@agent_bp.get("/releases/latest")
+@limiter.limit("60 per minute")
+def latest_releases():
+    """Return latest verified agent release metadata from disk/MongoDB."""
+    sync_local_releases()
+    overview = get_platform_releases_overview()
+    releases: list[dict[str, object]] = []
+    for item in overview:
+        rel = item.get("release")
+        releases.append(
+            {
+                "platform": item["platform"],
+                "name": item["name"],
+                "format": item["format"],
+                "available": bool(item["available"]),
+                "requirements": item["requirements"],
+                "notes": item["notes"],
+                "release_id": rel.get("release_id") if rel else None,
+                "version": rel.get("version") if rel else None,
+                "filename": rel.get("filename") if rel else None,
+                "file_size_bytes": rel.get("file_size_bytes") if rel else None,
+                "sha256": rel.get("sha256") if rel else None,
+                "released_at": rel.get("released_at").isoformat() if rel and rel.get("released_at") else None,
+                "download_url": f"/api/agent/download?platform={item['platform']}" if rel else None,
+            }
+        )
+    win_rel = next((r for r in releases if r["platform"] == "windows" and r["available"]), None)
+    return jsonify({"ok": True, "windows": win_rel, "platforms": releases}), 200
+
+
+@agent_bp.get("/download")
+@limiter.limit("30 per minute")
+def download_agent_package():
+    """Download the latest verified agent package for the requested platform (default: windows)."""
+    platform_name = (request.args.get("platform") or "windows").strip().lower()
+    sync_local_releases()
+    overview = get_platform_releases_overview()
+    match = next((item for item in overview if item["platform"] == platform_name and item.get("release")), None)
+    if match is None:
+        return jsonify({"ok": False, "error": f"No verified installer available for platform '{platform_name}'."}), 404
+    resolved = resolve_release_file(match["release"]["release_id"])
+    if resolved is None:
+        return jsonify({"ok": False, "error": "Release file not found on server."}), 404
+    rel, full_path = resolved
+    uid = (g.current_user or {}).get("user_id") if getattr(g, "current_user", None) else None
+    record_download(
+        release=rel,
+        user_id=uid,
+        ip_address=request.remote_addr,
+        user_agent=request.headers.get("User-Agent", ""),
+    )
+    return send_file(full_path, as_attachment=True, download_name=rel["filename"])

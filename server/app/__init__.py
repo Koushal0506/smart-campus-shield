@@ -144,6 +144,7 @@ def _register_context_processors(app: Flask) -> None:
             nav_items.append({"label": "Dashboard", "url": "/dashboard", "enabled": True})
             if role_has_permission(role, "devices.view"):
                 nav_items.append({"label": "Devices & Labs", "url": "/devices", "enabled": True})
+                nav_items.append({"label": "Downloads & Installation", "url": "/downloads-center", "enabled": True})
             if role_has_permission(role, "commands.warn"):
                 nav_items.append({"label": "Commands", "url": "/commands", "enabled": True})
             if role_has_permission(role, "incidents.view_all") or role_has_permission(role, "incidents.view_assigned"):

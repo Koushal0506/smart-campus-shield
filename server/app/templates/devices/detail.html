@@ -440,4 +440,58 @@
     {{ empty_state("No commands issued to this device", "Commands queued for this workstation will appear here.") }}
   {% endif %}
 </div>
+
+<div class="row g-3 mt-1">
+  <div class="col-12 col-lg-8">
+    <div class="scs-card p-3 h-100">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h2 class="h6 mb-0">Security Incidents &amp; Restricted Activity</h2>
+        <div class="small text-muted">
+          Restricted Websites: <strong>{{ restricted_website_count }}</strong> &middot;
+          Unauthorized Apps: <strong>{{ unauthorized_app_count }}</strong>
+        </div>
+      </div>
+      {% if recent_incidents %}
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr><th>Category</th><th>Target</th><th>Severity</th><th>Risk</th><th>Status</th><th>Time (UTC)</th></tr>
+          </thead>
+          <tbody>
+            {% for inc in recent_incidents %}
+            <tr>
+              <td>{{ inc.category }}</td>
+              <td class="small"><code>{{ inc.domain or inc.app_name or '-' }}</code></td>
+              <td>{{ status_badge(inc.severity|capitalize, inc.severity) }}</td>
+              <td>{{ inc.risk_score }}/100</td>
+              <td><span class="badge text-bg-secondary">{{ inc.status }}</span></td>
+              <td class="small text-muted">{{ inc.created_at.strftime('%Y-%m-%d %H:%M') if inc.created_at else '-' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ empty_state("No security incidents recorded", "Confirmed restricted website or unauthorized application events for this device appear here.") }}
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 mb-2">Enrollment Information</h2>
+      <dl class="row small mb-0">
+        <dt class="col-5 text-muted">Enrolled At</dt>
+        <dd class="col-7">{{ device.enrolled_at.strftime('%Y-%m-%d %H:%M UTC') if device.enrolled_at else (device.created_at.strftime('%Y-%m-%d %H:%M UTC') if device.created_at else '-') }}</dd>
+        <dt class="col-5 text-muted">Credential ID</dt>
+        <dd class="col-7"><code>{{ device.enrollment_credential_id or 'Manual Admin Registration' }}</code></dd>
+        {% if enrollment_info %}
+        <dt class="col-5 text-muted">Issued By</dt>
+        <dd class="col-7">{{ enrollment_info.created_by or '-' }}</dd>
+        <dt class="col-5 text-muted">Token Scope</dt>
+        <dd class="col-7">{{ enrollment_info.token_scope or 'student' }}</dd>
+        {% endif %}
+      </dl>
+    </div>
+  </div>
+</div>
 {% endblock %}

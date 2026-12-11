@@ -1,0 +1,327 @@
+{% extends "base.html" %}
+{% block title %}Downloads &amp; Installation Center - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-0">Downloads &amp; Installation Center</h1>
+    <p class="small text-muted mb-0">Download verified endpoint agents, generate short-lived enrollment tokens, and connect lab computers.</p>
+  </div>
+  <a href="{{ url_for('devices.devices_list') }}" class="btn btn-outline-secondary btn-sm">View Registered Devices</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <!-- 1. Windows Monitoring Agent -->
+  <div class="col-12 col-lg-6">
+    <div class="scs-card p-3 h-100 d-flex flex-column justify-content-between">
+      <div>
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>
+            <h2 class="h6 fw-bold mb-0">Smart Campus Shield AI Agent</h2>
+            <div class="small text-muted">Windows 10 / Windows 11 (64-bit)</div>
+          </div>
+          <span id="win-version-badge" class="badge text-bg-primary">
+            {% if win_meta and win_meta.available %}v{{ win_meta.release.version }}{% else %}Checking...{% endif %}
+          </span>
+        </div>
+
+        <dl class="row small mb-3">
+          <dt class="col-5 text-muted">Platform</dt>
+          <dd class="col-7">Windows 10 / Windows 11</dd>
+          <dt class="col-5 text-muted">Architecture</dt>
+          <dd class="col-7">64-bit (x64)</dd>
+          <dt class="col-5 text-muted">Package Type</dt>
+          <dd class="col-7" id="win-pkg-type">{{ win_meta.format if win_meta else '.zip' }}</dd>
+          <dt class="col-5 text-muted">Current Version</dt>
+          <dd class="col-7" id="win-version">{{ win_meta.release.version if win_meta and win_meta.available else 'Unavailable' }}</dd>
+          <dt class="col-5 text-muted">Release Date</dt>
+          <dd class="col-7" id="win-release-date">
+            {% if win_meta and win_meta.available and win_meta.release.released_at %}
+              {{ win_meta.release.released_at.strftime('%Y-%m-%d %H:%M UTC') }}
+            {% else %}-{% endif %}
+          </dd>
+          <dt class="col-5 text-muted">File Size</dt>
+          <dd class="col-7" id="win-file-size">
+            {% if win_meta and win_meta.available %}
+              {{ (win_meta.release.file_size_bytes / 1024)|round(1) }} KB ({{ win_meta.release.filename }})
+            {% else %}-{% endif %}
+          </dd>
+        </dl>
+
+        <div id="dl-progress-wrap" class="d-none mb-2">
+          <div class="progress" style="height: 6px;">
+            <div id="dl-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 100%"></div>
+          </div>
+          <div class="small text-muted mt-1" id="dl-progress-text">Downloading Windows Agent...</div>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2">
+        <button id="btn-download-win" type="button" class="btn btn-primary btn-sm"
+                {% if not (win_meta and win_meta.available) %}disabled{% endif %}>
+          Download Windows Agent
+        </button>
+        <a href="/api/agent/download?platform=linux" class="btn btn-outline-secondary btn-sm">
+          Linux (.deb)
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Installation Instructions -->
+  <div class="col-12 col-lg-6">
+    <div class="scs-card p-3 h-100">
+      <h2 class="h6 fw-bold mb-2">Installation Instructions</h2>
+      <ol class="small mb-3 ps-3">
+        <li>Download the Windows Agent package using the button on the left.</li>
+        <li>Extract the archive and run <code>Install_SmartCampusShield.bat</code> with appropriate permissions.</li>
+        <li>Enter the backend Server URL shown below in the Agent Setup window.</li>
+        <li>Authenticate the device using a short-lived <code>SC_ENROLL_*</code> enrollment token generated below.</li>
+        <li>Complete setup and load the included Chrome extension (<code>extension/</code>) in Chrome.</li>
+        <li>Verify that the device appears as <strong>Online</strong> in <a href="{{ url_for('devices.devices_list') }}">Devices &amp; Labs</a>.</li>
+      </ol>
+
+      <label class="form-label small fw-semibold mb-1" for="api-server-url">Backend API / Server URL</label>
+      <div class="input-group input-group-sm">
+        <input id="api-server-url" type="text" class="form-control font-monospace" value="{{ server_api_url }}" readonly />
+        <button id="btn-copy-url" type="button" class="btn btn-outline-primary">Copy URL</button>
+      </div>
+      <div class="form-text small">Windows agents communicate directly with this HTTPS backend over REST APIs.</div>
+    </div>
+  </div>
+</div>
+
+<!-- 3. Connect a New Device (Enrollment Tokens) -->
+<div class="scs-card p-3 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Connect a New Device</h2>
+      <div class="small text-muted">Generate a short-lived enrollment token (<code>SC_ENROLL_*</code>) to authenticate a new lab computer.</div>
+    </div>
+  </div>
+
+  {% if can_manage %}
+  <form id="enroll-token-form" class="row g-2 align-items-end mb-3">
+    <div class="col-6 col-md-2">
+      <label for="tok-lab" class="form-label small">Lab</label>
+      <select id="tok-lab" class="form-select form-select-sm">
+        {% for lab in labs %}
+          <option value="{{ lab.lab_code }}">{{ lab.lab_code }}</option>
+        {% else %}
+          <option value="GENERAL">GENERAL</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label for="tok-branch" class="form-label small">Branch</label>
+      <input id="tok-branch" type="text" class="form-control form-control-sm" placeholder="CSE" maxlength="32" />
+    </div>
+    <div class="col-6 col-md-2">
+      <label for="tok-section" class="form-label small">Section</label>
+      <input id="tok-section" type="text" class="form-control form-control-sm" placeholder="CS-3" maxlength="32" />
+    </div>
+    <div class="col-6 col-md-2">
+      <label for="tok-ttl" class="form-label small">Expires (Hours)</label>
+      <input id="tok-ttl" type="number" class="form-control form-control-sm" value="24" min="1" max="168" />
+    </div>
+    <div class="col-6 col-md-2">
+      <label for="tok-uses" class="form-label small">Max Devices</label>
+      <input id="tok-uses" type="number" class="form-control form-control-sm" value="1" min="1" max="50" />
+    </div>
+    <div class="col-6 col-md-2">
+      <button id="btn-gen-token" type="submit" class="btn btn-success btn-sm w-100">Generate Token</button>
+    </div>
+  </form>
+  {% endif %}
+
+  <div id="new-token-banner" class="alert alert-success d-none" role="alert">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <strong>One-Time Enrollment Token (<span id="new-token-id"></span>):</strong>
+        <code id="new-token-value" class="ms-1 user-select-all"></code>
+        <div class="small mt-1">Copy this token now. Only its cryptographic hash is stored in MongoDB.</div>
+      </div>
+      <button id="btn-copy-token" type="button" class="btn btn-sm btn-outline-success">Copy Token</button>
+    </div>
+  </div>
+
+  <div id="tokens-error" class="alert alert-danger d-none small"></div>
+
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Token ID</th>
+          <th>Prefix</th>
+          <th>Lab / Branch / Sec</th>
+          <th>Uses</th>
+          <th>Expires (UTC)</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="tokens-tbody">
+        <tr><td colspan="7" class="text-muted small">Loading enrollment tokens...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+(function () {
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
+  const toastEl = document.getElementById("scs-toast");
+  function showToast(msg, ok = true) {
+    if (!toastEl) return;
+    toastEl.querySelector(".toast-body").textContent = msg;
+    toastEl.classList.remove("text-bg-success", "text-bg-danger");
+    toastEl.classList.add(ok ? "text-bg-success" : "text-bg-danger");
+    bootstrap.Toast.getOrCreateInstance(toastEl).show();
+  }
+
+  // Refresh latest Windows release metadata dynamically
+  fetch("/api/agent/releases/latest")
+    .then(r => r.json())
+    .then(data => {
+      if (data.ok && data.windows) {
+        const w = data.windows;
+        document.getElementById("win-version-badge").textContent = "v" + w.version;
+        document.getElementById("win-version").textContent = w.version;
+        document.getElementById("win-pkg-type").textContent = w.format || ".zip";
+        document.getElementById("win-release-date").textContent = w.released_at ? w.released_at.slice(0, 19).replace("T", " ") + " UTC" : "-";
+        document.getElementById("win-file-size").textContent = (w.file_size_bytes / 1024).toFixed(1) + " KB (" + w.filename + ")";
+        document.getElementById("btn-download-win").disabled = false;
+      }
+    })
+    .catch(() => {});
+
+  // Download with progress indicator
+  document.getElementById("btn-download-win")?.addEventListener("click", async () => {
+    const wrap = document.getElementById("dl-progress-wrap");
+    const txt = document.getElementById("dl-progress-text");
+    wrap.classList.remove("d-none");
+    txt.textContent = "Downloading Windows Agent package...";
+    try {
+      const resp = await fetch("/api/agent/download?platform=windows");
+      if (!resp.ok) throw new Error("Download failed (" + resp.status + ")");
+      const blob = await resp.blob();
+      const disp = resp.headers.get("Content-Disposition") || "";
+      const m = disp.match(/filename="?([^"]+)"?/i);
+      const fname = m ? m[1] : "SmartCampusShield_Windows_Installer.zip";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("Downloaded " + fname + " successfully.");
+    } catch (err) {
+      showToast(err.message || "Download failed.", false);
+    } finally {
+      wrap.classList.add("d-none");
+    }
+  });
+
+  document.getElementById("btn-copy-url")?.addEventListener("click", async () => {
+    const val = document.getElementById("api-server-url").value;
+    await navigator.clipboard.writeText(val);
+    showToast("Server URL copied.");
+  });
+
+  document.getElementById("btn-copy-token")?.addEventListener("click", async () => {
+    const val = document.getElementById("new-token-value").textContent;
+    await navigator.clipboard.writeText(val);
+    showToast("Enrollment token copied.");
+  });
+
+  async function loadTokens() {
+    const tbody = document.getElementById("tokens-tbody");
+    const errBox = document.getElementById("tokens-error");
+    try {
+      const r = await fetch("/api/devices/enrollment-tokens");
+      const data = await r.json();
+      if (!data.ok) throw new Error(data.error || "Failed to load tokens");
+      errBox.classList.add("d-none");
+      if (!data.tokens.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-muted small">No enrollment tokens generated yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.tokens.map(t => {
+        const badge = t.status === "active" ? "success" : t.status === "expired" ? "warning" : "secondary";
+        const exp = t.expires_at ? t.expires_at.slice(0, 19).replace("T", " ") : "-";
+        const loc = [t.lab_code, t.branch, t.section].filter(Boolean).join(" / ");
+        const revokeBtn = t.status === "active"
+          ? `<button type="button" class="btn btn-outline-danger btn-sm py-0" data-revoke-id="${t.credential_id}">Revoke</button>`
+          : "-";
+        return `<tr>
+          <td><code>${t.credential_id}</code></td>
+          <td><code>${t.key_prefix}...</code></td>
+          <td class="small">${loc || "-"}</td>
+          <td class="small">${t.used_count} / ${t.max_uses}</td>
+          <td class="small text-muted">${exp}</td>
+          <td><span class="badge text-bg-${badge}">${t.status}</span></td>
+          <td>${revokeBtn}</td>
+        </tr>`;
+      }).join("");
+    } catch (e) {
+      errBox.textContent = e.message;
+      errBox.classList.remove("d-none");
+    }
+  }
+
+  document.getElementById("enroll-token-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("btn-gen-token");
+    btn.disabled = true;
+    try {
+      const resp = await fetch("/api/devices/enrollment-tokens", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify({
+          lab_code: document.getElementById("tok-lab").value,
+          branch: document.getElementById("tok-branch").value,
+          section: document.getElementById("tok-section").value,
+          ttl_hours: Number(document.getElementById("tok-ttl").value || 24),
+          max_uses: Number(document.getElementById("tok-uses").value || 1),
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) throw new Error(data.error || "Failed to generate token");
+      document.getElementById("new-token-id").textContent = data.credential_id;
+      document.getElementById("new-token-value").textContent = data.token;
+      document.getElementById("new-token-banner").classList.remove("d-none");
+      showToast("Enrollment token generated.");
+      loadTokens();
+    } catch (err) {
+      showToast(err.message, false);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById("tokens-tbody")?.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-revoke-id]");
+    if (!btn) return;
+    const id = btn.getAttribute("data-revoke-id");
+    if (!confirm("Revoke enrollment token " + id + "? Unused devices will no longer be able to enroll with it.")) return;
+    try {
+      const resp = await fetch("/api/devices/enrollment-tokens/" + encodeURIComponent(id), {
+        method: "DELETE",
+        headers: { "X-CSRFToken": csrf },
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) throw new Error(data.error || "Revoke failed");
+      showToast("Token " + id + " revoked.");
+      loadTokens();
+    } catch (err) {
+      showToast(err.message, false);
+    }
+  });
+
+  loadTokens();
+})();
+</script>
+{% endblock %}

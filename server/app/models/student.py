@@ -152,6 +152,10 @@ def create_enrollment_credential(
     ttl_hours: int = 24,
     max_uses: int = 3,
     created_by: str | None = None,
+    token_scope: str = "student",
+    lab_code: str = "",
+    branch: str = "",
+    section: str = "",
     db: Database | None = None,
 ) -> tuple[dict[str, Any], str]:
     """Create a time-limited, hash-stored enrollment credential and return (doc, raw_token)."""
@@ -160,7 +164,11 @@ def create_enrollment_credential(
     cred_id = f"ENR-{secrets.token_hex(6).upper()}"
     doc: dict[str, Any] = {
         "credential_id": cred_id,
-        "user_id": user_id.strip().upper(),
+        "user_id": user_id.strip().upper() if user_id else "",
+        "token_scope": token_scope,
+        "lab_code": lab_code.strip().upper() if lab_code else "",
+        "branch": branch.strip().upper() if branch else "",
+        "section": section.strip().upper() if section else "",
         "key_prefix": raw_token[:16],
         "key_hash": hash_api_credential(raw_token),
         "max_uses": max(1, int(max_uses)),

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
@@ -35,8 +36,12 @@ def show_setup_window() -> AgentConfig | None:
         font=("Segoe UI", 11, "bold"),
     ).grid(row=0, column=0, columnspan=2, sticky=tk.W, pady=(0, 10))
 
+    default_server_url = os.environ.get(
+        "SCS_SERVER_URL",
+        "https://scs-web-production-efe9dc44.up.railway.app",
+    )
     fields = [
-        ("Server URL:", "http://127.0.0.1:5000", False),
+        ("Server URL:", default_server_url, False),
         ("Enrollment Token (optional):", "", True),
         ("Device ID:", "", False),
         ("API Key:", "", True),

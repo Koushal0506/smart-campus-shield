@@ -246,9 +246,16 @@ def enroll_device_with_credential(
         )
         raise PermissionError("Invalid, expired, revoked, or exhausted enrollment credential.")
 
-    student = find_student_by_user_id(cred["user_id"], db=target_db)
-    if student is None or not student.get("is_active", False):
+    is_admin_token = cred.get("token_scope") == "admin_device"
+    student = None if is_admin_token else find_student_by_user_id(cred["user_id"], db=target_db)
+    if not is_admin_token and (student is None or not student.get("is_active", False)):
         raise PermissionError("Student account is inactive or not found.")
+
+    effective_lab = (cred.get("lab_code") or clean_lab or "GENERAL").upper()
+    clean_lab = effective_lab
+    target_branch = (cred.get("branch") if is_admin_token else (student or {}).get("branch", "")) or ""
+    target_section = (cred.get("section") if is_admin_token else (student or {}).get("section", "")) or ""
+    assigned_uid = (cred.get("user_id") if is_admin_token else (student or {}).get("user_id", "")) or ""
 
     # Ensure target lab exists (auto-create GENERAL fallback lab if needed).
     if find_lab_by_code(clean_lab) is None:
@@ -283,9 +290,9 @@ def enroll_device_with_credential(
                 raw_api_key=raw_api_key,
                 lab_code=clean_lab,
                 hostname=clean_hostname,
-                branch=student.get("branch", ""),
-                section=student.get("section", ""),
-                notes=f"Student enrolled: {student['user_id']} ({os_platform or student.get('os_platform', '')})",
+                branch=target_branch,
+                section=target_section,
+                notes=f"Enrolled via {cred['credential_id']} ({os_platform or (student or {}).get('os_platform', 'windows')})",
             )
             break
         except DuplicateKeyError:
@@ -294,25 +301,32 @@ def enroll_device_with_credential(
     if device_doc is None:
         raise RuntimeError("Unable to allocate unique device_id.")
 
+    now_enroll = datetime.now(timezone.utc)
     target_db["devices"].update_one(
         {"_id": device_doc["_id"]},
         {
             "$set": {
-                "student_user_id": student["user_id"],
-                "os_platform": str(os_platform or student.get("os_platform", "")).lower(),
+                "student_user_id": assigned_uid or None,
+                "os_platform": str(os_platform or (student or {}).get("os_platform", "windows")).lower(),
+                "enrollment_credential_id": cred["credential_id"],
+                "enrolled_at": now_enroll,
             }
         },
     )
-    updated_student = add_device_to_student(student["user_id"], device_doc["device_id"], db=target_db) or student
+    updated_student = (
+        add_device_to_student(student["user_id"], device_doc["device_id"], db=target_db) or student
+        if student is not None
+        else {"user_id": assigned_uid or "ADMIN", "full_name": "Admin Enrolled Device", "email": ""}
+    )
 
     log_event(
         actor_id=None,
-        action="student_device_enrolled",
+        action="student_device_enrolled" if not is_admin_token else "admin_device_enrolled",
         target=device_doc["device_id"],
         ip=ip_address,
         outcome="success",
         details={
-            "user_id": student["user_id"],
+            "user_id": assigned_uid or None,
             "credential_id": cred["credential_id"],
             "hostname": clean_hostname,
         },
@@ -321,13 +335,13 @@ def enroll_device_with_credential(
         current_app.logger.info(
             "enroll_device succeeded: credential_id=%s user_id=%s device_id=%s uses=%s/%s",
             cred["credential_id"],
-            student["user_id"],
+            assigned_uid or "ADMIN",
             device_doc["device_id"],
             cred.get("used_count"),
             cred.get("max_uses"),
         )
-    device_doc["os_platform"] = str(os_platform or student.get("os_platform", "")).lower()
-    send_device_registration_email(device_doc, student=updated_student, db=target_db)
+    device_doc["os_platform"] = str(os_platform or (student or {}).get("os_platform", "windows")).lower()
+    send_device_registration_email(device_doc, student=updated_student if student is not None else None, db=target_db)
     device_doc.pop("api_key_hash", None)
     return device_doc, raw_api_key, updated_student
 
