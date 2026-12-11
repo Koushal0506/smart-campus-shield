@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Registration Complete - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width: 780px;">
+  <div class="scs-card p-4 border-success">
+    <span class="badge text-bg-success mb-2">Registration Successful</span>
+    <h1 class="h4 fw-bold mb-2">Welcome, {{ student.full_name }}</h1>
+    <p class="small text-muted mb-3">
+      Your student account has been created. Save your one-time enrollment credential below—it is shown
+      <strong>only once</strong> and expires in 24 hours (up to {{ credential.max_uses }} device enrollments).
+    </p>
+
+    <dl class="row small mb-3">
+      <dt class="col-sm-4 text-muted">Student User ID</dt>
+      <dd class="col-sm-8"><code>{{ student.user_id }}</code></dd>
+      <dt class="col-sm-4 text-muted">Enrollment Number</dt>
+      <dd class="col-sm-8"><code>{{ student.enrollment_number }}</code></dd>
+      <dt class="col-sm-4 text-muted">Branch / Section</dt>
+      <dd class="col-sm-8">{{ student.branch }} &middot; {{ student.section }}</dd>
+      <dt class="col-sm-4 text-muted">Registration Status</dt>
+      <dd class="col-sm-8"><span class="badge text-bg-success">{{ student.registration_status }}</span></dd>
+      <dt class="col-sm-4 text-muted">Verification Status</dt>
+      <dd class="col-sm-8"><span class="badge text-bg-warning">{{ student.verification_status }}</span></dd>
+      <dt class="col-sm-4 text-muted">Selected OS</dt>
+      <dd class="col-sm-8">{{ student.os_display }} (<code>{{ student.os_platform }}</code>)</dd>
+    </dl>
+
+    <div class="alert alert-warning small mb-3" role="alert">
+      <strong>Save this Enrollment Credential now.</strong> It will not be displayed again. Never share it publicly.
+    </div>
+
+    <div class="mb-4">
+      <label for="scs-enroll-token" class="form-label small fw-semibold">Enrollment Credential (<code>SC_ENROLL_...</code>)</label>
+      <div class="input-group input-group-sm">
+        <input id="scs-enroll-token" type="text" class="form-control font-monospace" value="{{ raw_enroll_token }}" readonly />
+        <button id="scs-copy-enroll-btn" type="button" class="btn btn-outline-primary">Copy Credential</button>
+      </div>
+    </div>
+
+    <hr />
+
+    <h2 class="h6 fw-bold mb-2">Software Download &amp; Installation</h2>
+    {% if platform_info and platform_info.available and platform_info.release %}
+      {% set rel = platform_info.release %}
+      <div class="p-3 border rounded bg-light mb-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <div class="fw-semibold">{{ platform_info.name }} &middot; Version {{ rel.version }}</div>
+            <div class="small text-muted">File: <code>{{ rel.filename }}</code> &middot; SHA-256: <code class="small">{{ rel.sha256[:16] }}...</code></div>
+          </div>
+          <a href="{{ url_for('public.download_release', release_id=rel.release_id, uid=student.user_id) }}"
+             class="btn btn-primary btn-sm">Download Installer ({{ rel.format }})</a>
+        </div>
+      </div>
+
+      {% if student.os_platform == 'windows' %}
+        <ol class="small mb-0">
+          <li>Extract <code>{{ rel.filename }}</code> and run <code>SmartCampusShieldAgent.exe</code> (or <code>scripts/install.ps1</code> as Administrator).</li>
+          <li>In the Setup window, click <strong>Enroll with Student Credential</strong>, enter the Server URL and your <code>SC_ENROLL_...</code> token.</li>
+          <li>The server will automatically assign your permanent Device ID and Device API Key.</li>
+        </ol>
+      {% elif student.os_platform == 'linux' %}
+        <ol class="small mb-0">
+          <li>Install the Debian package: <code>sudo apt install ./{{ rel.filename }}</code></li>
+          <li>Enroll your workstation: <code>scs-agent-linux enroll --server &lt;SERVER_URL&gt; --token &lt;SC_ENROLL_...&gt;</code></li>
+          <li>Enable background service: <code>systemctl --user enable --now smart-campus-shield-agent</code></li>
+          <li>To uninstall later: <code>sudo apt remove smart-campus-shield-agent</code></li>
+        </ol>
+      {% endif %}
+    {% else %}
+      <div class="alert alert-secondary small mb-0">
+        <strong>Installer Not Yet Available for {{ student.os_display }}:</strong>
+        {{ platform_info.notes if platform_info else "No verified installer is currently published for this platform." }}
+        Your <code>{{ student.user_id }}</code> registration is saved and ready for when a compatible release is published.
+      </div>
+    {% endif %}
+
+    <div class="mt-4">
+      <a href="{{ url_for('public.landing') }}" class="btn btn-outline-secondary btn-sm">Return to Home</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts_extra %}
+<script>
+document.getElementById("scs-copy-enroll-btn").addEventListener("click", function () {
+  var input = document.getElementById("scs-enroll-token");
+  input.select();
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(input.value);
+  } else {
+    document.execCommand("copy");
+  }
+  if (window.SCS) SCS.showToast("Enrollment credential copied to clipboard.", "success");
+});
+</script>
+{% endblock %}

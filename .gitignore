@@ -58,3 +58,7 @@ data/db/
 # Ephemeral demo credentials (never commit)
 demo_credentials.txt
 server/demo_credentials.txt
+server/releases/*/*.zip
+server/releases/*/*.deb
+server/releases/*/*.exe
+server/backups/

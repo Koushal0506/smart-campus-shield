@@ -57,6 +57,14 @@ def ensure_indexes(
             name="uniq_users_username",
         )
     )
+    created.append(
+        target_db["users"].create_index(
+            [("user_id", ASCENDING)],
+            unique=True,
+            sparse=True,
+            name="uniq_users_user_id",
+        )
+    )
 
     # Devices: permanent unique device_id used in X-Device-Id headers.
     created.append(
@@ -232,6 +240,34 @@ def ensure_indexes(
             name="idx_audit_logs_created_at",
         )
     )
+    created.append(
+        target_db["audit_logs"].create_index(
+            [("action", ASCENDING), ("created_at", DESCENDING)],
+            name="idx_audit_logs_action_created",
+        )
+    )
+
+    # API credentials: unique credential_id and key_hash; fast lookup by user_id and active status.
+    created.append(
+        target_db["api_credentials"].create_index(
+            [("credential_id", ASCENDING)],
+            unique=True,
+            name="uniq_api_credentials_id",
+        )
+    )
+    created.append(
+        target_db["api_credentials"].create_index(
+            [("key_hash", ASCENDING)],
+            unique=True,
+            name="uniq_api_credentials_key_hash",
+        )
+    )
+    created.append(
+        target_db["api_credentials"].create_index(
+            [("user_id", ASCENDING), ("is_active", ASCENDING)],
+            name="idx_api_credentials_user_active",
+        )
+    )
 
     # Settings: unique key lookup.
     created.append(
@@ -254,6 +290,100 @@ def ensure_indexes(
             [("timestamp", ASCENDING)],
             expireAfterSeconds=86400,
             name="ttl_login_attempts_ts",
+        )
+    )
+
+    # Phase 2: Student registrations, enrollment credentials, software releases, download records.
+    created.append(
+        target_db["student_registrations"].create_index(
+            [("user_id", ASCENDING)],
+            unique=True,
+            name="uniq_student_reg_user_id",
+        )
+    )
+    created.append(
+        target_db["student_registrations"].create_index(
+            [("enrollment_number", ASCENDING)],
+            unique=True,
+            name="uniq_student_reg_enrollment_no",
+        )
+    )
+    created.append(
+        target_db["student_registrations"].create_index(
+            [("email", ASCENDING)],
+            unique=True,
+            sparse=True,
+            name="uniq_student_reg_email",
+        )
+    )
+    created.append(
+        target_db["student_registrations"].create_index(
+            [("branch", ASCENDING), ("section", ASCENDING), ("os_platform", ASCENDING)],
+            name="idx_student_reg_branch_sec_os",
+        )
+    )
+
+    created.append(
+        target_db["enrollment_credentials"].create_index(
+            [("credential_id", ASCENDING)],
+            unique=True,
+            name="uniq_enroll_cred_id",
+        )
+    )
+    created.append(
+        target_db["enrollment_credentials"].create_index(
+            [("key_hash", ASCENDING)],
+            unique=True,
+            name="uniq_enroll_cred_key_hash",
+        )
+    )
+    created.append(
+        target_db["enrollment_credentials"].create_index(
+            [("user_id", ASCENDING), ("is_active", ASCENDING)],
+            name="idx_enroll_cred_user_active",
+        )
+    )
+
+    created.append(
+        target_db["software_releases"].create_index(
+            [("release_id", ASCENDING)],
+            unique=True,
+            name="uniq_software_release_id",
+        )
+    )
+    created.append(
+        target_db["software_releases"].create_index(
+            [("platform", ASCENDING), ("is_active", ASCENDING)],
+            name="idx_software_release_platform_active",
+        )
+    )
+
+    created.append(
+        target_db["download_records"].create_index(
+            [("downloaded_at", DESCENDING)],
+            name="idx_download_records_ts",
+        )
+    )
+    created.append(
+        target_db["download_records"].create_index(
+            [("user_id", ASCENDING), ("platform", ASCENDING)],
+            name="idx_download_records_user_platform",
+        )
+    )
+
+    # Phase 3: Single-use hashed verification & password-reset tokens with TTL cleanup.
+    created.append(
+        target_db["auth_tokens"].create_index(
+            [("token_hash", ASCENDING)],
+            unique=True,
+            name="uniq_auth_tokens_hash",
+        )
+    )
+    created.append(
+        target_db["auth_tokens"].create_index(
+            [("expires_at", ASCENDING)],
+            expireAfterSeconds=0,
+            name="ttl_auth_tokens_expires",
         )
     )
 

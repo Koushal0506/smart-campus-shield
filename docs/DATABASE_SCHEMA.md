@@ -18,16 +18,20 @@ Stores dashboard and administrative user accounts.
 | Field | Type | Required | Notes |
 | :--- | :--- | :--- | :--- |
 | `_id` | ObjectId | Yes | Primary key |
+| `user_id` | string | Yes | Unique monotonic ID (`SCU-0001`, `SCU-0002`, ...) — never reused |
 | `name` | string | Yes | Full display name |
 | `username` | string | No | Optional unique login handle (sparse index) |
 | `email` | string | Yes | Unique institutional email address |
 | `password_hash` | string | Yes | Argon2id hash (`argon2-cffi`) |
-| `role` | string | Yes | `super_admin`, `college_admin`, `faculty`, or `lab_admin` |
+| `role` | string | Yes | `super_admin`, `college_admin`, `faculty`, `lab_admin`, or `user` |
 | `assigned_labs` | array[string] | No | List of `lab_code` values for faculty/lab_admin scope |
 | `is_active` | bool | Yes | Account enabled flag |
+| `is_deleted` | bool | No | Soft-delete flag (preserves `user_id` history) |
+| `deleted_at` | datetime (UTC) | No | Soft-delete timestamp |
 | `failed_login_count` | int | Yes | Consecutive failed login attempts (default `0`) |
 | `locked_until` | datetime (UTC) | No | Account lockout expiration (`null` if unlocked) |
 | `last_login_at` | datetime (UTC) | No | Last successful login timestamp |
+| `last_activity_at` | datetime (UTC) | No | Last recorded session/API activity timestamp |
 | `must_change_password` | bool | Yes | Forces password change on next login |
 | `created_at` | datetime (UTC) | Yes | Creation timestamp |
 | `updated_at` | datetime (UTC) | Yes | Last update timestamp |
@@ -242,13 +246,62 @@ Stores agent lifecycle and integrity events submitted via `POST /api/agent/event
 | `timestamp` | datetime (UTC) | Yes | Event timestamp reported by agent |
 | `received_at` | datetime (UTC) | Yes | Server receipt timestamp |
 
+### 1.17 `user_id_counter`
+Atomic sequence counter for monotonic `SCU-XXXX` User ID allocation.
+
+| Field | Type | Required | Notes |
+| :--- | :--- | :--- | :--- |
+| `_id` | string | Yes | Fixed key `"user_id"` |
+| `seq` | int | Yes | Current highest allocated sequence (initialized to `6` for `SCU-0001`..`SCU-0006`) |
+
+### 1.18 `api_credentials`
+Stores hashed user/service API keys (`SC_API_...`), kept strictly separate from device credentials.
+
+| Field | Type | Required | Notes |
+| :--- | :--- | :--- | :--- |
+| `_id` | ObjectId | Yes | Primary key |
+| `credential_id` | string | Yes | Unique credential ID (`CRED-...`) |
+| `user_id` | string | Yes | Owning user's `SCU-XXXX` ID |
+| `label` | string | Yes | Human-readable key label |
+| `key_prefix` | string | Yes | Non-secret prefix (`SC_API_...`) for display |
+| `key_hash` | string | Yes | HMAC-SHA256 / SHA-256 hash (raw key shown once only) |
+| `is_active` | bool | Yes | Active flag (`false` when revoked) |
+| `created_at` | datetime (UTC) | Yes | Creation timestamp |
+| `revoked_at` | datetime (UTC) | No | Immediate revocation timestamp (`null` if active) |
+| `last_used_at` | datetime (UTC) | No | Last authenticated API request timestamp |
+
+### 1.19 `student_registrations`
+Stores public student self-registrations linked to `users.user_id` (`SCU-XXXX`).
+
+| Field | Type | Required | Notes |
+| :--- | :--- | :--- | :--- |
+| `_id` | ObjectId | Yes | Primary key |
+| `user_id` | string | Yes | Unique `SCU-XXXX` ID |
+| `full_name` | string | Yes | Student full name |
+| `enrollment_number` | string | Yes | Unique college-provided enrollment number |
+| `email` | string | No | Optional unique college email |
+| `branch` | string | Yes | Academic branch |
+| `section` | string | Yes | Section |
+| `os_platform` | string | Yes | `windows`, `linux`, `macos`, `android`, or `ios` |
+| `registration_status` | string | Yes | `registered` |
+| `verification_status` | string | Yes | `pending_admin_approval`, `verified`, or `rejected` |
+| `enrollment_status` | string | Yes | `pending_device` or `enrolled` |
+| `device_ids` | array[string] | Yes | Linked `SCS-...` device IDs |
+| `is_active` | bool | Yes | Account active flag |
+
+### 1.20 `enrollment_credentials`
+Time-limited, hashed `SC_ENROLL_...` credentials used for initial device activation.
+
+### 1.21 `software_releases` & `download_records`
+Tracks verified platform installers (`server/releases/`) with SHA-256 checksums and download audit history.
+
 ---
 
 ## 2. Indexes & Retention Policy
 
 All indexes are created idempotently by `ensure_indexes()` (`server/app/models/indexes.py`) or via CLI: `flask ensure-indexes`.
 
-- **Unique Constraints:** `users.email`, `users.username`, `devices.device_id`, `labs.lab_code`, `settings.key`.
+- **Unique Constraints:** `users.user_id`, `users.email`, `users.username`, `api_credentials.credential_id`, `api_credentials.key_hash`, `devices.device_id`, `labs.lab_code`, `settings.key`.
 - **Query Performance:** `activity (device_id, timestamp)`, `incidents (status, created_at)`, `commands (device_id, status, expires_at)`, `login_attempts (identifier, timestamp)`.
 - **`activity` TTL:** `ttl_activity_timestamp` expires raw activity documents after `ACTIVITY_RETENTION_DAYS` (default **30 days**), keeping storage bounded on free/local deployments while preserving aggregated `incidents`.
 - **`login_attempts` TTL:** `ttl_login_attempts_ts` expires entries after **24 hours** (86,400 seconds) since brute-force windows are short-lived.

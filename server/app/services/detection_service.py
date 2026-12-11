@@ -61,6 +61,18 @@ def get_detection_settings(db: Database | None = None) -> dict[str, Any]:
         "warn_before_close": True,
         "llm_provider": "none",
         "llm_fallback_provider": "none",
+        "notification_min_severity": "low",
+        "notification_cooldown_minutes": 10,
+        "category_policies": {
+            "game": "BLOCK",
+            "malicious": "BLOCK",
+            "proxy_vpn": "BLOCK",
+            "adult": "BLOCK",
+            "entertainment": "REVIEW",
+            "social": "ALLOW",
+            "unknown": "REVIEW",
+            "safe": "ALLOW",
+        },
     }
     doc = target_db["settings"].find_one({"key": "detection_config"})
     if doc and isinstance(doc.get("value"), dict):
@@ -192,7 +204,7 @@ def _match_deterministic_rule(sample: dict[str, Any], db: Database) -> tuple[str
     domain = str(sample.get("domain") or "").lower()
     reg_domain = str(sample.get("registrable_domain") or "").lower()
     for candidate in [d for d in (domain, reg_domain) if d]:
-        dom_rule = db["restricted_domains"].find_one({"domain": candidate})
+        dom_rule = db["restricted_domains"].find_one({"domain": candidate, "enabled": {"$ne": False}})
         if dom_rule:
             return str(dom_rule["category"]), f"domain:{candidate}"
     return None
@@ -369,6 +381,33 @@ def _issue_auto_close_tab(
         return "failed_to_queue", None
 
 
+def _issue_auto_block_domain(
+    *,
+    device_id: str,
+    domain: str,
+    incident_id: Any,
+    db: Database,
+) -> tuple[str, str | None]:
+    """Queue block_domain command so the Chrome Extension enforces persistent blocking."""
+    from app.services.command_service import issue_command
+
+    system_actor = {"_id": None, "email": "auto-response@system", "role": "super_admin"}
+    try:
+        cmd = issue_command(
+            device_id=device_id,
+            command_type="block_domain",
+            raw_params={"domain": domain},
+            incident_id=incident_id,
+            actor_user=system_actor,
+            ip_address="auto-response",
+            db=db,
+        )
+        return "auto_blocked", cmd["command_id"]
+    except Exception as exc:
+        _LOGGER.warning("Auto block_domain failed to queue for %s: %s", device_id, exc)
+        return "failed_to_queue", None
+
+
 def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = None) -> list[dict[str, Any]]:
     """Process each activity event immediately in chronological order with event-ID dedupe & cooldown."""
     if not samples:
@@ -471,9 +510,27 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
             db=target_db,
         )
         base_explanation = str(decision.get("explanation") or "")
+        dev_doc = target_db["devices"].find_one(
+            {"device_id": device_id},
+            {"student_user_id": 1, "hostname": 1, "hostname_reported": 1},
+        ) or {}
+        device_name = str(dev_doc.get("hostname_reported") or dev_doc.get("hostname") or "")
+        student_uid = str(dev_doc.get("student_user_id") or "")
+        student_name = ""
+        if student_uid:
+            stu_doc = target_db["student_registrations"].find_one({"user_id": student_uid}, {"full_name": 1})
+            if stu_doc:
+                student_name = str(stu_doc.get("full_name") or "")
+            else:
+                usr_doc = target_db["users"].find_one({"user_id": student_uid}, {"name": 1})
+                if usr_doc:
+                    student_name = str(usr_doc.get("name") or "")
 
         inc_doc = {
             "device_id": device_id,
+            "device_name": device_name or None,
+            "student_user_id": student_uid or None,
+            "student_name": student_name or None,
             "lab_code": lab_code,
             "branch": sample.get("branch", ""),
             "section": sample.get("section", ""),
@@ -508,6 +565,8 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
             "processed_event_ids": [event_id],
             "auto_response_status": "not_triggered",
             "auto_command_id": None,
+            "block_status": "not_triggered",
+            "block_command_id": None,
             "tab_close_result": None,
             "assigned_to": assignee["assigned_to"],
             "assigned_faculty_id": assignee["assigned_faculty_id"],
@@ -522,30 +581,64 @@ def process_activity_batch(samples: list[dict[str, Any]], db: Database | None = 
         res = target_db["incidents"].insert_one(inc_doc)
         inc_doc["_id"] = res.inserted_id
 
-        # Trigger automatic Chrome tab closure only for qualifying domain policy / high-confidence AI hits.
+        # Trigger automatic block_domain + close_tab for qualifying domain policy / high-confidence AI hits.
         dom = str(sample.get("domain") or "").strip().lower()
-        qualifies_auto_close = (
-            auto_close_enabled
-            and bool(dom)
+        cat_policies = cfg.get("category_policies") or {}
+        cat_policy = str(cat_policies.get(category, "BLOCK")).upper()
+        qualifies_auto_block = (
+            bool(dom)
+            and cat_policy == "BLOCK"
             and decision["source"] in {"rule", "ai"}
             and not decision.get("needs_review")
             and (decision["source"] == "rule" or float(decision.get("confidence", 0.0)) >= ai_threshold)
         )
-        if qualifies_auto_close:
-            resp_status, auto_cmd_id = _issue_auto_close_tab(
+        if qualifies_auto_block:
+            block_status, block_cmd_id = _issue_auto_block_domain(
                 device_id=device_id,
                 domain=dom,
                 incident_id=inc_doc["_id"],
-                category=category,
-                warn_before_close=warn_before_close,
                 db=target_db,
             )
-            inc_doc["auto_response_status"] = resp_status
-            inc_doc["auto_command_id"] = auto_cmd_id
-            target_db["incidents"].update_one(
-                {"_id": inc_doc["_id"]},
-                {"$set": {"auto_response_status": resp_status, "auto_command_id": auto_cmd_id}},
-            )
+            inc_doc["block_status"] = block_status
+            inc_doc["block_command_id"] = block_cmd_id
+            # Persist newly AI-detected prohibited domains into restricted_domains for cross-device sync.
+            if decision["source"] == "ai":
+                target_db["restricted_domains"].update_one(
+                    {"domain": dom},
+                    {
+                        "$setOnInsert": {
+                            "domain": dom,
+                            "category": category,
+                            "enabled": True,
+                            "source": "ai",
+                            "confidence": float(decision.get("confidence", 0.0)),
+                            "risk_score": risk_score,
+                            "reason": base_explanation,
+                            "created_at": now,
+                        }
+                    },
+                    upsert=True,
+                )
+
+            update_fields: dict[str, Any] = {
+                "block_status": block_status,
+                "block_command_id": block_cmd_id,
+            }
+            if auto_close_enabled:
+                resp_status, auto_cmd_id = _issue_auto_close_tab(
+                    device_id=device_id,
+                    domain=dom,
+                    incident_id=inc_doc["_id"],
+                    category=category,
+                    warn_before_close=warn_before_close,
+                    db=target_db,
+                )
+                inc_doc["auto_response_status"] = resp_status
+                inc_doc["auto_command_id"] = auto_cmd_id
+                update_fields["auto_response_status"] = resp_status
+                update_fields["auto_command_id"] = auto_cmd_id
+
+            target_db["incidents"].update_one({"_id": inc_doc["_id"]}, {"$set": update_fields})
 
         created_incidents.append(inc_doc)
         emit_incident_notification(inc_doc)

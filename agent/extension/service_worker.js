@@ -4,6 +4,7 @@
 
 const ALARM_NAME = "scs_bridge_health";
 let lastBlocklistSyncMs = 0;
+let cachedBlockedDomains = [];
 const tabDomainMap = new Map();
 const activeCloseIds = new Set();
 
@@ -61,7 +62,10 @@ async function setBadgeStatus(isOk, detailText) {
   });
 }
 
-async function postBrowserEvent(eventType, rawUrl, tabId = null) {
+let lastSentKey = "";
+let lastSentAtMs = 0;
+
+async function postBrowserEvent(eventType, rawUrl, tabId = null, pageTitle = "") {
   const { port, token } = await getBridgeConfig();
   if (!token) {
     await setBadgeStatus(false, "Bridge token not configured");
@@ -69,6 +73,14 @@ async function postBrowserEvent(eventType, rawUrl, tabId = null) {
   }
 
   const { domain, url } = sanitizeUrl(rawUrl);
+  const dedupeKey = `${eventType}|${tabId}|${url || ""}`;
+  const nowMs = Date.now();
+  if (eventType === "tab_updated" && dedupeKey === lastSentKey && (nowMs - lastSentAtMs) < 2000) {
+    return;
+  }
+  lastSentKey = dedupeKey;
+  lastSentAtMs = nowMs;
+
   if (tabId !== null) {
     if (eventType === "tab_removed") {
       tabDomainMap.delete(tabId);
@@ -88,6 +100,7 @@ async function postBrowserEvent(eventType, rawUrl, tabId = null) {
         tab_id: tabId,
         url: url,
         domain: domain,
+        title: String(pageTitle || "").slice(0, 200),
         timestamp: new Date().toISOString()
       })
     });
@@ -122,6 +135,8 @@ async function syncBlocklistAndHealth() {
     const uniqueDomains = [...new Set(
       rawDomains.map((d) => String(d || "").trim().toLowerCase()).filter(Boolean)
     )].sort().slice(0, maxRules);
+    cachedBlockedDomains = uniqueDomains;
+    await chrome.storage.local.set({ blocked_domains: uniqueDomains });
 
     const existing = await chrome.declarativeNetRequest.getDynamicRules();
     const existingDomains = existing
@@ -166,6 +181,14 @@ async function syncBlocklistAndHealth() {
       }
     }
     await setBadgeStatus(true, `Connected (${uniqueDomains.length} blocked domain(s))`);
+    try {
+      const activeTabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      for (const at of activeTabs) {
+        if (at && at.url) {
+          await enforceBlockedTab(at.id, at.url);
+        }
+      }
+    } catch (_) {}
   } catch (_) {
     await setBadgeStatus(false, "Local agent bridge unreachable");
   }
@@ -192,6 +215,40 @@ function domainMatches(tabDomain, targetDomain) {
   if (!tabDomain || !targetDomain) return false;
   return tabDomain === targetDomain || tabDomain.endsWith(`.${targetDomain}`);
 }
+
+async function getBlockedDomains() {
+  if (cachedBlockedDomains.length > 0) return cachedBlockedDomains;
+  const stored = await chrome.storage.local.get(["blocked_domains"]);
+  if (Array.isArray(stored.blocked_domains)) {
+    cachedBlockedDomains = stored.blocked_domains;
+  }
+  return cachedBlockedDomains;
+}
+
+async function enforceBlockedTab(tabId, rawUrl) {
+  if (typeof tabId !== "number" || !rawUrl) return false;
+  if (rawUrl.startsWith(chrome.runtime.getURL(""))) return false;
+  const { domain } = sanitizeUrl(rawUrl);
+  if (!domain) return false;
+  const blocked = await getBlockedDomains();
+  const matched = blocked.find((dom) => domainMatches(domain, dom));
+  if (!matched) return false;
+  try {
+    await chrome.tabs.update(tabId, {
+      url: chrome.runtime.getURL(`/blocked.html?domain=${encodeURIComponent(matched)}`)
+    });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg && msg.type === "sync_now") {
+    syncBlocklistAndHealth().then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+});
 
 async function reportTabActionResult(port, token, commandId, status, closedTabId, detail) {
   try {
@@ -282,8 +339,9 @@ setInterval(pollTabActions, 2000);
 chrome.tabs.onActivated.addListener(async (activeInfo) => {
   try {
     const tab = await chrome.tabs.get(activeInfo.tabId);
-    await postBrowserEvent("tab_activated", tab.url || null, activeInfo.tabId);
     await maybeQuickSyncBlocklist();
+    await enforceBlockedTab(activeInfo.tabId, tab.url || null);
+    await postBrowserEvent("tab_activated", tab.url || null, activeInfo.tabId, tab.title || "");
     await pollTabActions();
   } catch (_) {
     // Tab may have closed before inspection.
@@ -291,9 +349,13 @@ chrome.tabs.onActivated.addListener(async (activeInfo) => {
 });
 
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
-  if (tab.active && (changeInfo.url || changeInfo.status === "complete")) {
-    await postBrowserEvent("tab_updated", changeInfo.url || tab.url || null, tabId);
+  const candidateUrl = changeInfo.url || tab.url || null;
+  if (changeInfo.url || (tab.active && changeInfo.status === "complete")) {
     await maybeQuickSyncBlocklist();
+    await enforceBlockedTab(tabId, candidateUrl);
+  }
+  if (tab.active && (changeInfo.url || changeInfo.status === "complete")) {
+    await postBrowserEvent("tab_updated", candidateUrl, tabId, tab.title || "");
     await pollTabActions();
   }
 });

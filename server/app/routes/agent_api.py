@@ -17,6 +17,7 @@ from app.services.agent_service import (
     validate_heartbeat_payload,
 )
 from app.services.detection_service import enqueue_detection_batch
+from app.services.student_service import enroll_device_with_credential
 
 agent_bp = Blueprint("agent_api", __name__, url_prefix="/api/agent")
 
@@ -26,6 +27,38 @@ def _json_body():
     if payload is None:
         raise ValidationError("Request body must be valid JSON.")
     return payload
+
+
+@agent_bp.post("/enroll")
+@limiter.limit("10 per minute")
+def enroll():
+    """Exchange a time-limited SC_ENROLL_* token for permanent device credentials."""
+    try:
+        body = _json_body()
+        device, raw_api_key, student = enroll_device_with_credential(
+            enrollment_token=body.get("enrollment_token"),
+            hostname=body.get("hostname"),
+            os_platform=body.get("os_platform", ""),
+            lab_code=body.get("lab_code", "GENERAL"),
+            ip_address=request.remote_addr,
+        )
+    except ValidationError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    except PermissionError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 401
+
+    return (
+        jsonify(
+            {
+                "ok": True,
+                "device_id": device["device_id"],
+                "api_key": raw_api_key,
+                "user_id": student["user_id"],
+                "lab_code": device["lab_code"],
+            }
+        ),
+        201,
+    )
 
 
 @agent_bp.post("/heartbeat")

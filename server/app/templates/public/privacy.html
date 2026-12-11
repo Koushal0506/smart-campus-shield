@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Privacy Policy - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width: 820px;">
+  <div class="mb-3"><a href="{{ url_for('public.landing') }}" class="small text-decoration-none">&larr; Back to Home</a></div>
+  <div class="scs-card p-4">
+    <h1 class="h4 fw-bold mb-3">Privacy Policy &amp; Data Minimization Notice</h1>
+    <h2 class="h6 fw-bold">1. Information We Collect</h2>
+    <ul class="small text-muted">
+      <li>Student registration metadata: Full Name, Enrollment Number, optional College Email, Branch, Section, and Selected Operating System.</li>
+      <li>Authorized workstation telemetry: Device ID, hostname, CPU/memory/disk health, active executable name, trimmed window title, and browser domain (query strings and fragments are stripped before transmission).</li>
+    </ul>
+    <h2 class="h6 fw-bold">2. Information We Never Collect</h2>
+    <p class="small text-muted">
+      Smart Campus Shield AI never collects passwords, personal files, keystrokes, screenshots, webcam/microphone feeds, or private messages.
+    </p>
+    <h2 class="h6 fw-bold">3. Purpose &amp; Retention</h2>
+    <p class="small text-muted mb-0">
+      Data is used solely for authorized college lab cybersecurity, policy enforcement, and academic integrity. Raw activity logs expire automatically according to the server retention policy (default 30 days).
+    </p>
+  </div>
+</div>
+{% endblock %}

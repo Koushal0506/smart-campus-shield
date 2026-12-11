@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 from functools import wraps
-from flask import g, jsonify, request
+from flask import current_app, g, has_app_context, jsonify, request
 
 from app.models.device import find_device_by_id, verify_api_key_hash
 
 _GENERIC_AUTH_ERROR = "Invalid or inactive device credentials."
+
+
+def _log_agent_debug(msg: str, *args) -> None:
+    if has_app_context():
+        current_app.logger.info(msg, *args)
 
 
 def agent_device_key_func() -> str:
@@ -40,11 +45,19 @@ def agent_auth_required(view_func):
             or device.get("is_deleted", False)
             or device.get("status") != "active"
         ):
+            _log_agent_debug(
+                "agent_auth rejected: device_id=%s found=%s status=%s",
+                device_id.strip(),
+                device is not None,
+                device.get("status") if device else "missing",
+            )
             return jsonify({"ok": False, "error": _GENERIC_AUTH_ERROR}), 401
 
         if not verify_api_key_hash(api_key.strip(), str(device.get("api_key_hash", ""))):
+            _log_agent_debug("agent_auth rejected: device_id=%s hash_mismatch", device_id.strip())
             return jsonify({"ok": False, "error": _GENERIC_AUTH_ERROR}), 401
 
+        _log_agent_debug("agent_auth accepted: device_id=%s path=%s", device["device_id"], request.path)
         g.current_device = device
         return view_func(*args, **kwargs)
 

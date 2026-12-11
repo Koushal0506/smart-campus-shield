@@ -21,6 +21,9 @@ _STOPWORDS = frozenset(
 _EDUCATIONAL_HINTS = frozenset(
     {"python", "tutorial", "documentation", "docs", "programming", "course", "lecture", "github", "stackoverflow", "code"}
 )
+_SEARCH_ENGINE_DOMAINS = frozenset(
+    {"google.com", "www.google.com", "google.co.in", "www.google.co.in", "bing.com", "www.bing.com", "duckduckgo.com", "search.yahoo.com"}
+)
 
 
 def normalize_window_title(title: str | None) -> str:
@@ -80,9 +83,13 @@ def analyze_title_and_domain(
     conf = float(pred["confidence"])
     needs_review = bool(pred["needs_review"])
 
-    # A search query or window title alone (without a restricted domain) is not proof of policy violation;
-    # route ambiguous or search-only non-safe results to needs_review instead of auto-closing tabs.
-    if label != "safe" and not domain and (is_search_query or conf < confidence_threshold):
+    # A search query or search-engine page alone is never proof of visiting a restricted website;
+    # keep search queries safe/review-only so Google searches like "online games" never block google.com.
+    clean_dom = str(domain or "").strip().lower()
+    if is_search_query or clean_dom in _SEARCH_ENGINE_DOMAINS:
+        label = "safe"
+        needs_review = False
+    elif label != "safe" and not clean_dom and conf < confidence_threshold:
         needs_review = True
 
     if label != "safe" and any(k in _EDUCATIONAL_HINTS for k in keywords) and not domain and conf < 0.85:

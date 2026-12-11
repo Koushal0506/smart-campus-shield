@@ -58,6 +58,7 @@ DEMO_COLLECTIONS: tuple[str, ...] = (
     "audit_logs",
     "commands",
     "device_events",
+    "device_streaks",
     "devices",
     "email_logs",
     "faculty",
@@ -696,4 +697,119 @@ def seed_demo_data(
         "scenarios": scenario_results,
         "incidents_created": len(all_demo_incidents),
         "warnings": warnings,
+    }
+
+
+def preview_production_cleanup(
+    *,
+    credentials_path: Path | None = None,
+    db: Database | None = None,
+) -> dict[str, Any]:
+    """Inspect demo records and orphaned demo-device records without modifying the database."""
+    target_db = db if db is not None else get_db()
+    demo_counts: dict[str, int] = {}
+    total_demo = 0
+    for col in DEMO_COLLECTIONS:
+        cnt = int(target_db[col].count_documents({"is_demo": True}))
+        if cnt > 0:
+            demo_counts[col] = cnt
+            total_demo += cnt
+
+    demo_device_ids = [
+        d["device_id"]
+        for d in target_db["devices"].find({"is_demo": True}, {"device_id": 1})
+        if d.get("device_id")
+    ]
+    orphaned_counts: dict[str, int] = {}
+    total_orphaned = 0
+    if demo_device_ids:
+        for col in ("activity", "device_events", "commands", "incidents", "ai_review_queue", "device_streaks"):
+            cnt = int(
+                target_db[col].count_documents(
+                    {"device_id": {"$in": demo_device_ids}, "is_demo": {"$ne": True}}
+                )
+            )
+            if cnt > 0:
+                orphaned_counts[col] = cnt
+                total_orphaned += cnt
+
+    cred_file = credentials_path or _DEFAULT_CREDENTIALS_FILE
+    return {
+        "db_name": str(target_db.name),
+        "demo_counts": demo_counts,
+        "total_demo": total_demo,
+        "orphaned_counts": orphaned_counts,
+        "total_orphaned": total_orphaned,
+        "credentials_file_exists": cred_file.exists(),
+        "credentials_file": str(cred_file),
+    }
+
+
+def clean_production_database(
+    *,
+    confirm_db_name: str,
+    remove_credentials_file: bool = True,
+    credentials_path: Path | None = None,
+    db: Database | None = None,
+) -> dict[str, Any]:
+    """Safely remove all is_demo=True records (and demo-device orphans) after explicit DB-name confirmation.
+
+    Never deletes genuine non-demo users, curated rules, settings, or real production data.
+    """
+    target_db = db if db is not None else get_db()
+    db_name = str(target_db.name or "").strip()
+    if str(confirm_db_name or "").strip() != db_name:
+        raise DemoSafetyError(
+            f"Confirmation mismatch: expected database name '{db_name}' before deleting demo records."
+        )
+
+    demo_device_ids = [
+        d["device_id"]
+        for d in target_db["devices"].find({"is_demo": True}, {"device_id": 1})
+        if d.get("device_id")
+    ]
+
+    deleted_counts: dict[str, int] = {}
+    total_deleted = 0
+
+    # First remove any non-tagged records linked exclusively to demo devices.
+    if demo_device_ids:
+        for col in ("activity", "device_events", "commands", "incidents", "ai_review_queue", "device_streaks"):
+            res = target_db[col].delete_many(
+                {"device_id": {"$in": demo_device_ids}, "is_demo": {"$ne": True}}
+            )
+            if res.deleted_count > 0:
+                deleted_counts[col] = deleted_counts.get(col, 0) + int(res.deleted_count)
+                total_deleted += int(res.deleted_count)
+
+    # Remove all explicitly tagged is_demo=True documents across collections.
+    for col in DEMO_COLLECTIONS:
+        res = target_db[col].delete_many({"is_demo": True})
+        if res.deleted_count > 0:
+            deleted_counts[col] = deleted_counts.get(col, 0) + int(res.deleted_count)
+            total_deleted += int(res.deleted_count)
+
+    cred_file = credentials_path or _DEFAULT_CREDENTIALS_FILE
+    removed_cred_file = False
+    if remove_credentials_file and cred_file.exists():
+        cred_file.unlink()
+        removed_cred_file = True
+
+    log_event(
+        actor_id=None,
+        action="production_demo_cleanup",
+        target=db_name,
+        ip="cli",
+        outcome="success",
+        details={
+            "total_deleted": total_deleted,
+            "collections": deleted_counts,
+            "removed_credentials_file": removed_cred_file,
+        },
+    )
+    return {
+        "db_name": db_name,
+        "total_deleted": total_deleted,
+        "counts": deleted_counts,
+        "removed_credentials_file": removed_cred_file,
     }

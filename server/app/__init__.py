@@ -6,7 +6,8 @@ from datetime import timedelta
 import getpass
 import uuid
 import click
-from flask import Flask, g
+from flask import Flask, g, request
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.ai.classifier import train_classifier
 from app.config import resolve_config
@@ -15,7 +16,8 @@ from app.extensions import csrf, limiter, socketio
 from app.logging_config import configure_logging
 from app.models.db import get_db, init_db
 from app.models.indexes import ensure_indexes
-from app.routes.admin_users import admin_users_bp
+from app.routes.admin_students import admin_students_bp
+from app.routes.admin_users import admin_users_bp, api_v1_bp
 from app.routes.agent_api import agent_bp
 from app.routes.auth import auth_bp
 from app.routes.commands import commands_bp
@@ -26,21 +28,24 @@ from app.routes.health import health_bp
 from app.routes.incidents import incidents_bp
 from app.routes.notifications import notifications_bp
 from app.routes.ocr import ocr_bp
+from app.routes.public import public_bp
 from app.routes.reports import reports_bp
 from app.routes.timetables import timetables_bp
 from app.security.permissions import role_has_permission
 from app.security.validators import ValidationError
 from app.services.demo_service import (
     DemoSafetyError,
+    clean_production_database,
     clear_demo_data,
     get_demo_status,
     has_demo_data,
+    preview_production_cleanup,
     seed_demo_data,
 )
 from app.services.detection_service import seed_restricted_rules
 from app.services.email_service import recover_pending_email_jobs
 from app.services.retention_service import cleanup_orphaned_uploads
-from app.services.user_service import create_user, has_super_admin
+from app.services.user_service import create_user, has_super_admin, initialize_initial_users
 
 
 def create_app(config_name: str | None = None) -> Flask:
@@ -57,9 +62,13 @@ def create_app(config_name: str | None = None) -> Flask:
     )
 
     # Initialize extensions (SocketIO, CSRF, and Limiter are wired now for later phases).
+    if not app.debug and not app.testing:
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
+    raw_origins = str(app.config.get("CORS_ALLOWED_ORIGINS") or "").strip()
+    allowed_origins = [o.strip().rstrip("/") for o in raw_origins.split(",") if o.strip()]
     csrf.init_app(app)
     limiter.init_app(app)
-    socketio.init_app(app)
+    socketio.init_app(app, cors_allowed_origins=allowed_origins or None)
 
     init_db(app)
 
@@ -67,9 +76,12 @@ def create_app(config_name: str | None = None) -> Flask:
     def _assign_request_id() -> None:
         g.request_id = uuid.uuid4().hex[:12]
 
+    app.register_blueprint(public_bp)
     app.register_blueprint(health_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_students_bp)
     app.register_blueprint(admin_users_bp)
+    app.register_blueprint(api_v1_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(devices_bp)
     app.register_blueprint(detection_bp)
@@ -95,6 +107,12 @@ def create_app(config_name: str | None = None) -> Flask:
             response.headers.setdefault(
                 "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
             )
+        origin = request.headers.get("Origin", "").rstrip("/")
+        if origin and origin in allowed_origins and request.path.startswith("/api/"):
+            response.headers["Access-Control-Allow-Origin"] = origin
+            response.headers["Vary"] = "Origin"
+            response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, X-Device-ID, X-API-Key"
+            response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"
         return response
     # Register SocketIO event handlers without shadowing local `app`.
     __import__("app.routes.realtime")
@@ -103,8 +121,9 @@ def create_app(config_name: str | None = None) -> Flask:
             recover_pending_email_jobs()
         except Exception:
             pass
-    # /api/agent/* endpoints authenticate via X-Device-Id + X-Api-Key headers (not cookies).
+    # /api/agent/* and /api/v1/* authenticate via API key headers (not cookies).
     csrf.exempt(agent_bp)
+    csrf.exempt(api_v1_bp)
     _register_context_processors(app)
     register_error_handlers(app)
     _register_cli_commands(app)
@@ -135,9 +154,11 @@ def _register_context_processors(app: Flask) -> None:
                 nav_items.append({"label": "Reports", "url": "/reports", "enabled": True})
             if role_has_permission(role, "users.manage"):
                 nav_items.append({"label": "User Management", "url": "/admin/users", "enabled": True})
+                nav_items.append({"label": "Student Registrations", "url": "/admin/students", "enabled": True})
             if role_has_permission(role, "audit.view"):
                 nav_items.append({"label": "Notifications", "url": "/notifications", "enabled": True})
                 nav_items.append({"label": "Audit Logs", "url": "/audit-logs", "enabled": True})
+                nav_items.append({"label": "System Health", "url": "/admin/system-health", "enabled": True})
             if role_has_permission(role, "devices.manage"):
                 nav_items.append({"label": "Detection Rules", "url": "/detection/rules", "enabled": True})
             if role_has_permission(role, "settings.manage"):
@@ -284,3 +305,43 @@ def _register_cli_commands(app: Flask) -> None:
         click.echo(f"Demo data present: {st['present']} (total={st['total']})")
         for col, cnt in st["counts"].items():
             click.echo(f"  {col}: {cnt}")
+
+    @app.cli.command("clean-production-db")
+    @click.option("--confirm", default=None, help="Database name confirmation for non-interactive runs.")
+    def clean_production_db_command(confirm: str | None) -> None:
+        """Safely remove demo records from the configured database after explicit confirmation."""
+        preview = preview_production_cleanup()
+        db_name = preview["db_name"]
+        click.echo(f"Target DB: {db_name} | demo={preview['total_demo']} | orphaned={preview['total_orphaned']}")
+        if preview["total_demo"] == 0 and preview["total_orphaned"] == 0 and not preview["credentials_file_exists"]:
+            click.echo("Database is already clean.")
+            return
+        confirm_val = confirm if confirm is not None else click.prompt(f"Type '{db_name}' to confirm")
+        try:
+            res = clean_production_database(confirm_db_name=confirm_val)
+        except DemoSafetyError as exc:
+            raise click.ClickException(str(exc)) from exc
+        click.echo(f"Deleted {res['total_deleted']} demo document(s): {res['counts']}")
+
+    @app.cli.command("init-users")
+    def init_users_command() -> None:
+        """Idempotently initialize the six SCU-0001..SCU-0006 user accounts."""
+        ensure_indexes()
+        res = initialize_initial_users()
+        for u in res["preserved"]:
+            click.echo(f"Preserved: {u['user_id']} | {u['name']} | {u['email']} ({u['role']})")
+        for u in res["created"]:
+            click.echo(
+                f"Created:   {u['user_id']} | {u['name']} | {u['email']} ({u['role']}) | "
+                f"one_time_password={u['one_time_password']}"
+            )
+        click.echo(f"Next User ID: {res['next_user_id']}")
+
+    @app.cli.command("sync-releases")
+    def sync_releases_command() -> None:
+        """Scan server/releases/ and register verified installers in MongoDB."""
+        from app.services.release_service import sync_local_releases
+
+        ensure_indexes()
+        synced = sync_local_releases()
+        click.echo(f"Synced {len(synced)} active software release(s).")

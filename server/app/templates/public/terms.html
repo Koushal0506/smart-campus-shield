@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Terms of Use - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width: 820px;">
+  <div class="mb-3"><a href="{{ url_for('public.landing') }}" class="small text-decoration-none">&larr; Back to Home</a></div>
+  <div class="scs-card p-4">
+    <h1 class="h4 fw-bold mb-3">Terms of Use</h1>
+    <p class="small text-muted">
+      Smart Campus Shield AI is intended exclusively for authorized college computer laboratories and consenting student workstations enrolled in academic lab programs.
+    </p>
+    <ul class="small text-muted mb-0">
+      <li>Enrollment credentials (<code>SC_ENROLL_...</code>) are personal, time-limited, and must not be shared.</li>
+      <li>Administrators may revoke enrollment credentials or deactivate devices in case of misuse or tampering.</li>
+      <li>Students may uninstall the agent using the platform-specific uninstaller when no longer enrolled in monitored lab sessions.</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

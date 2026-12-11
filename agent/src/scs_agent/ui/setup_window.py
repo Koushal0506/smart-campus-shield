@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
+import requests
 
 from scs_agent import __version__
 from scs_agent.collector.win_sampler import get_host_metadata
@@ -36,6 +37,7 @@ def show_setup_window() -> AgentConfig | None:
 
     fields = [
         ("Server URL:", "http://127.0.0.1:5000", False),
+        ("Enrollment Token (optional):", "", True),
         ("Device ID:", "", False),
         ("API Key:", "", True),
         ("Emergency Password:", "", True),
@@ -44,10 +46,10 @@ def show_setup_window() -> AgentConfig | None:
     ]
     vars_list: list[tk.StringVar] = []
     for idx, (label_text, default_val, is_secret) in enumerate(fields, start=1):
-        ttk.Label(frame, text=label_text).grid(row=idx, column=0, sticky=tk.W, pady=5)
+        ttk.Label(frame, text=label_text).grid(row=idx, column=0, sticky=tk.W, pady=4)
         var = tk.StringVar(value=default_val)
         entry = ttk.Entry(frame, textvariable=var, width=42, show="*" if is_secret else "")
-        entry.grid(row=idx, column=1, sticky=tk.EW, pady=5, padx=(8, 0))
+        entry.grid(row=idx, column=1, sticky=tk.EW, pady=4, padx=(8, 0))
         vars_list.append(var)
 
     ttk.Label(
@@ -55,13 +57,63 @@ def show_setup_window() -> AgentConfig | None:
         text="Emergency password requires 12+ chars with upper, lower, digit, and symbol.",
         foreground="#555555",
         font=("Segoe UI", 8),
-    ).grid(row=7, column=0, columnspan=2, sticky=tk.W, pady=(4, 10))
+    ).grid(row=8, column=0, columnspan=2, sticky=tk.W, pady=(4, 10))
 
     btn_frame = ttk.Frame(frame)
-    btn_frame.grid(row=8, column=0, columnspan=2, sticky=tk.EW, pady=(8, 0))
+    btn_frame.grid(row=9, column=0, columnspan=2, sticky=tk.EW, pady=(8, 0))
+
+    def _on_enroll_token() -> None:
+        server_url = vars_list[0].get().strip().rstrip("/")
+        token = vars_list[1].get().strip()
+        if not server_url or not token:
+            messagebox.showwarning(
+                "Missing Fields",
+                "Enter Server URL and Enrollment Token (SC_ENROLL_...) first.",
+                parent=root,
+            )
+            return
+        enroll_btn.configure(state=tk.DISABLED, text="Enrolling...")
+
+        def _worker() -> None:
+            meta = get_host_metadata()
+            try:
+                resp = requests.post(
+                    f"{server_url}/api/agent/enroll",
+                    json={
+                        "enrollment_token": token,
+                        "hostname": meta["hostname"],
+                        "os_platform": "windows",
+                    },
+                    timeout=10,
+                )
+                payload = resp.json()
+                ok = resp.ok and payload.get("ok")
+                err = payload.get("error", f"HTTP {resp.status_code}")
+            except Exception as exc:
+                ok = False
+                payload = {}
+                err = str(exc)
+
+            def _finish() -> None:
+                enroll_btn.configure(state=tk.NORMAL, text="Enroll Token")
+                if ok:
+                    vars_list[2].set(payload["device_id"])
+                    vars_list[3].set(payload["api_key"])
+                    messagebox.showinfo(
+                        "Enrolled",
+                        f"Device {payload['device_id']} registered for {payload['user_id']}.\n"
+                        "Now set an Emergency Password and click Save & Continue.",
+                        parent=root,
+                    )
+                else:
+                    messagebox.showerror("Enrollment Failed", err, parent=root)
+
+            root.after(0, _finish)
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     def _on_test_connection() -> None:
-        server_url, device_id, api_key, _, _, _ = [v.get() for v in vars_list]
+        server_url, _, device_id, api_key, _, _, _ = [v.get() for v in vars_list]
         url_clean = server_url.strip().rstrip("/")
         dev_clean = device_id.strip()
         key_clean = api_key.strip()
@@ -106,10 +158,39 @@ def show_setup_window() -> AgentConfig | None:
 
     def _on_save() -> None:
         nonlocal result
-        server_url, device_id, api_key, pw, pw_confirm, bridge_port = [v.get() for v in vars_list]
+        server_url, enroll_tok, device_id, api_key, pw, pw_confirm, bridge_port = [v.get() for v in vars_list]
         if pw != pw_confirm:
             messagebox.showerror("Validation Error", "Emergency passwords do not match.", parent=root)
             return
+
+        # If the user pasted an SC_ENROLL_* token into Enrollment Token or API Key without clicking Enroll Token,
+        # automatically exchange it for permanent (device_id, api_key) before saving.
+        candidate_enroll = enroll_tok.strip() or (api_key.strip() if api_key.strip().startswith("SC_ENROLL_") else "")
+        if candidate_enroll and (not device_id.strip() or device_id.strip().startswith("SCU-") or api_key.strip().startswith("SC_ENROLL_")):
+            clean_url = server_url.strip().rstrip("/")
+            try:
+                meta = get_host_metadata()
+                resp = requests.post(
+                    f"{clean_url}/api/agent/enroll",
+                    json={
+                        "enrollment_token": candidate_enroll,
+                        "hostname": meta["hostname"],
+                        "os_platform": "windows",
+                    },
+                    timeout=10,
+                )
+                payload = resp.json()
+                if not resp.ok or not payload.get("ok"):
+                    messagebox.showerror("Enrollment Failed", payload.get("error", f"HTTP {resp.status_code}"), parent=root)
+                    return
+                device_id = payload["device_id"]
+                api_key = payload["api_key"]
+                vars_list[2].set(device_id)
+                vars_list[3].set(api_key)
+            except Exception as exc:
+                messagebox.showerror("Enrollment Failed", str(exc), parent=root)
+                return
+
         try:
             clean_url, clean_dev, clean_key, pw_hash, port = validate_setup_inputs(
                 server_url=server_url,
@@ -138,6 +219,12 @@ def show_setup_window() -> AgentConfig | None:
         root.destroy()
 
     root.protocol("WM_DELETE_WINDOW", _on_cancel)
+    enroll_btn = ttk.Button(
+        btn_frame,
+        text="Enroll Token",
+        command=_on_enroll_token,
+    )
+    enroll_btn.pack(side=tk.LEFT, padx=(0, 6))
     test_btn = ttk.Button(
         btn_frame,
         text="Test Connection",

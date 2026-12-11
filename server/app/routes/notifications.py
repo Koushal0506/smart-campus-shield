@@ -12,6 +12,7 @@ from app.services.email_service import (
     list_email_logs,
     resend_failed_email,
     send_smtp_message,
+    test_smtp_connection,
 )
 
 notifications_bp = Blueprint("notifications", __name__)
@@ -88,3 +89,26 @@ def notifications_resend(job_id: str):
     if outcome == "sent":
         return redirect(url_for("notifications.notifications_index", message="Notification resent successfully."))
     return redirect(url_for("notifications.notifications_index", error=f"Resend ended with status: {outcome}"))
+
+
+@notifications_bp.post("/notifications/test-connection")
+@roles_required("super_admin", "college_admin")
+def notifications_test_connection():
+    """Verify SMTP connection and authentication without sending an email."""
+    res = test_smtp_connection()
+    log_event(
+        actor_id=g.current_user.get("_id"),
+        action="smtp_connection_tested",
+        target=res.get("host") or "smtp",
+        ip=request.remote_addr,
+        outcome="success" if res["ok"] else "failed",
+        details={"error": res.get("error")},
+    )
+    if res["ok"]:
+        return redirect(
+            url_for(
+                "notifications.notifications_index",
+                message=f"SMTP connection & authentication succeeded ({res['host']}:{res['port']}).",
+            )
+        )
+    return redirect(url_for("notifications.notifications_index", error=f"SMTP check failed: {res['error']}"))

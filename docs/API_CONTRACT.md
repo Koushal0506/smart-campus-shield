@@ -278,3 +278,22 @@ The Chrome Manifest V3 extension communicates **only** with a lightweight HTTP s
 - **HTTP Request Timeout:** Agent requests use a short connect/read timeout (e.g., 5 seconds connect, 10 seconds read) so UI and collection threads never block.
 - **Offline Queue & Retry:** If `/api/agent/activity` fails due to network outage or `5xx`/`429`, samples are persisted to the agent's local SQLite/file offline queue and retried in batches with exponential backoff when connectivity resumes.
 - **Heartbeat & Command Polling:** Transient failures on `heartbeat` or `commands` are logged and retried on the next scheduled tick (10 s / 5 s) without crashing the agent.
+
+---
+
+## 6. User & Service API v1 (`SC_API_*` Credentials)
+
+Platform/user API keys (`SC_API_<32_hex_chars>`) are stored hashed in `api_credentials`, kept separate from device credentials (`devices`), and authenticated via `Authorization: Bearer SC_API_...` or `X-Api-Key: SC_API_...`.
+
+- **`GET /api/v1/whoami`**: Returns the authenticated user's `user_id`, `name`, `email`, `role`, and `credential` metadata (`200 OK`, `401` if invalid/revoked).
+- **`GET /api/v1/users`**: Requires `users.manage` permission; returns active user directory (`403` if the key's user lacks permission).
+
+---
+
+## 7. Student Device Enrollment (`POST /api/agent/enroll`)
+
+Public endpoint (rate-limited, CSRF-exempt) used by freshly installed agents to exchange a time-limited `SC_ENROLL_*` student credential for permanent device credentials:
+
+- **Request Body:** `{"enrollment_token": "SC_ENROLL_...", "hostname": "STUDENT-PC", "os_platform": "windows|linux", "lab_code": "GENERAL"}`
+- **Success (`201 Created`):** `{"ok": true, "device_id": "SCS-...", "api_key": "...", "user_id": "SCU-...", "lab_code": "GENERAL"}`
+- **Failure (`401 Unauthorized`):** Invalid, expired, revoked, or exhausted enrollment credential.

@@ -116,6 +116,7 @@ class BaseConfig:
         os.environ.get("EMAIL_ESCALATION_MINUTES"), 30
     )
     APP_BASE_URL: str = os.environ.get("APP_BASE_URL", "http://127.0.0.1:5000")
+    CORS_ALLOWED_ORIGINS: str = os.environ.get("CORS_ALLOWED_ORIGINS", "")
 
     # Flag used by DB startup ping to decide whether to fail fast
     FAIL_FAST_ON_DB_ERROR: bool = False

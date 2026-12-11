@@ -10,6 +10,7 @@ from app.security.decorators import permission_required
 from app.security.validators import ValidationError
 from app.services.audit_service import log_event
 from app.services.device_service import get_allowed_branches_and_sections
+from app.services.email_service import send_timetable_approved_notifications
 from app.services.faculty_service import (
     SUBJECT_TYPES,
     create_faculty,
@@ -176,10 +177,17 @@ def timetable_delete_entry(timetable_id: str, entry_id: str):
 def timetable_approve(timetable_id: str):
     """Approve a timetable so it is active for faculty attribution."""
     try:
-        approve_timetable(timetable_id, actor_user=g.current_user, ip_address=request.remote_addr)
+        tt = approve_timetable(timetable_id, actor_user=g.current_user, ip_address=request.remote_addr)
+        notified = send_timetable_approved_notifications(tt)
     except ValidationError as exc:
         return redirect(url_for("timetables.timetable_grid", timetable_id=timetable_id, error=str(exc)))
-    return redirect(url_for("timetables.timetable_grid", timetable_id=timetable_id, message="Timetable approved."))
+    return redirect(
+        url_for(
+            "timetables.timetable_grid",
+            timetable_id=timetable_id,
+            message=f"Timetable approved. Queued notifications for {notified} faculty member(s).",
+        )
+    )
 
 
 @timetables_bp.post("/timetables/<timetable_id>/archive")

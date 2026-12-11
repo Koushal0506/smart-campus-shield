@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Student Registration - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width: 720px;">
+  <div class="mb-3">
+    <a href="{{ url_for('public.landing') }}" class="small text-decoration-none">&larr; Back to Home</a>
+  </div>
+  <div class="scs-card p-4">
+    <h1 class="h4 fw-bold mb-1">Student Registration &amp; Software Activation</h1>
+    <p class="small text-muted mb-3">
+      Register with your college-provided enrollment number to receive a unique <code>SCU-XXXX</code> User ID
+      and a time-limited enrollment credential (<code>SC_ENROLL_...</code>).
+    </p>
+
+    {% if error %}
+      <div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('public.register') }}" class="row g-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+      <div class="col-12 col-md-6">
+        <label for="reg-name" class="form-label small fw-semibold">Full Name *</label>
+        <input id="reg-name" name="full_name" type="text" class="form-control form-control-sm"
+               value="{{ form_data.get('full_name', '') }}" required />
+      </div>
+
+      <div class="col-12 col-md-6">
+        <label for="reg-enroll" class="form-label small fw-semibold">Student ID / Enrollment Number *</label>
+        <input id="reg-enroll" name="enrollment_number" type="text" class="form-control form-control-sm"
+               placeholder="College-provided enrollment number"
+               value="{{ form_data.get('enrollment_number', '') }}" required />
+      </div>
+
+      <div class="col-12 col-md-6">
+        <label for="reg-email" class="form-label small fw-semibold">College Email Address (optional)</label>
+        <input id="reg-email" name="email" type="email" class="form-control form-control-sm"
+               value="{{ form_data.get('email', '') }}" />
+      </div>
+
+      <div class="col-12 col-md-3">
+        <label for="reg-branch" class="form-label small fw-semibold">Branch *</label>
+        <select id="reg-branch" name="branch" class="form-select form-select-sm" required>
+          {% for b in branches %}
+            <option value="{{ b }}" {% if form_data.get('branch') == b %}selected{% endif %}>{{ b }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-12 col-md-3">
+        <label for="reg-section" class="form-label small fw-semibold">Section *</label>
+        <input id="reg-section" name="section" type="text" class="form-control form-control-sm"
+               placeholder="e.g. CS-1 or A"
+               value="{{ form_data.get('section', sections[0] if sections else 'A') }}" required />
+      </div>
+
+      <div class="col-12">
+        <label for="reg-os" class="form-label small fw-semibold">Operating System *</label>
+        <select id="reg-os" name="os_platform" class="form-select form-select-sm" required>
+          {% for os_val, os_label in os_choices %}
+            <option value="{{ os_val }}" {% if selected_os == os_val %}selected{% endif %}>{{ os_label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-12">
+        <div class="alert alert-light border small mb-2">
+          <strong>Privacy Notice:</strong> Smart Campus Shield AI collects only your registration details,
+          workstation health, foreground application name, trimmed window title, and restricted browser domain
+          (without query strings). It <strong>never</strong> collects passwords, personal files, or private messages.
+          See the <a href="{{ url_for('public.privacy_policy') }}" target="_blank">Privacy Policy</a>.
+        </div>
+        <div class="form-check">
+          <input id="reg-consent" name="consent_accepted" type="checkbox" class="form-check-input" required />
+          <label for="reg-consent" class="form-check-label small">
+            I have read the Privacy Notice and consent to authorized campus lab monitoring on my enrolled device.
+          </label>
+        </div>
+      </div>
+
+      <div class="col-12 d-flex gap-2">
+        <button type="submit" class="btn btn-primary btn-sm">Complete Registration &amp; Generate Credential</button>
+        <a href="{{ url_for('public.landing') }}" class="btn btn-outline-secondary btn-sm">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

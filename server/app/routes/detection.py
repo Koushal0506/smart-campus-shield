@@ -90,6 +90,35 @@ def rules_add_domain():
     return redirect(url_for("detection.rules_index", message="Domain rule saved."))
 
 
+@detection_bp.post("/detection/rules/domain/<item_id>/toggle")
+@permission_required("devices.manage")
+def rules_toggle_domain(item_id: str):
+    """Enable or disable a restricted domain rule without deleting it."""
+    db = get_db()
+    try:
+        oid = ObjectId(item_id)
+    except Exception:
+        return redirect(url_for("detection.rules_index", error="Invalid domain rule ID."))
+    doc = db["restricted_domains"].find_one({"_id": oid})
+    if not doc:
+        return redirect(url_for("detection.rules_index", error="Domain rule not found."))
+    new_enabled = not bool(doc.get("enabled", True))
+    db["restricted_domains"].update_one(
+        {"_id": oid},
+        {"$set": {"enabled": new_enabled, "updated_at": datetime.now(timezone.utc)}},
+    )
+    log_event(
+        actor_id=g.current_user.get("_id"),
+        action="rule_domain_toggled",
+        target=str(doc.get("domain")),
+        ip=request.remote_addr,
+        outcome="success",
+        details={"enabled": new_enabled},
+    )
+    state_label = "enabled" if new_enabled else "disabled"
+    return redirect(url_for("detection.rules_index", message=f"Domain {doc.get('domain')} {state_label}."))
+
+
 @detection_bp.post("/detection/rules/app")
 @permission_required("devices.manage")
 def rules_add_app():

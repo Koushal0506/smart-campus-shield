@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import status_badge %}
+{% block title %}System Health - Smart Campus Shield AI{% endblock %}
+{% block breadcrumb %}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">System Health</li>
+  </ol>
+</nav>
+{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h4 fw-bold mb-0">System Health &amp; Readiness</h1>
+  <span class="small text-muted">Last checked: {{ checked_at.strftime('%Y-%m-%d %H:%M:%S UTC') }}</span>
+</div>
+
+{% if missing_env %}
+<div class="alert alert-warning small mb-3">
+  <strong>Missing / Unset Environment Variables:</strong>
+  {% for k in missing_env %}<code>{{ k }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
+  <div class="mt-1 text-muted">Configure these in <code>server/.env</code> (see <code>server/.env.example</code>). Secret values are never displayed.</div>
+</div>
+{% endif %}
+
+<div class="scs-card p-3 mb-4">
+  <h2 class="h6 fw-bold mb-3">Core Components</h2>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Component</th><th>Status</th><th>Details / Latest Error</th></tr>
+      </thead>
+      <tbody>
+        {% for c in components %}
+        <tr>
+          <td class="fw-semibold small">{{ c.name }}</td>
+          <td>
+            {% if c.ok %}
+              {{ status_badge(c.status, "online") }}
+            {% else %}
+              {{ status_badge(c.status, "offline") }}
+            {% endif %}
+          </td>
+          <td class="small text-muted">{{ c.detail }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="scs-card p-3">
+  <h2 class="h6 fw-bold mb-3">AI Provider Matrix</h2>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead class="table-light">
+        <tr><th>Provider</th><th>Role</th><th>Configured</th><th>Available</th></tr>
+      </thead>
+      <tbody>
+        {% for name, info in ai_avail.items() %}
+        <tr>
+          <td><code>{{ name }}</code></td>
+          <td class="small">{{ info.role }}</td>
+          <td class="small">{{ "Yes" if info.configured else "No" }}</td>
+          <td>{{ status_badge("Available" if info.available else "Unavailable", "online" if info.available else "offline") }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

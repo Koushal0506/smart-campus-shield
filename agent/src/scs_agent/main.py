@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import subprocess
 import sys
 import tkinter as tk
 from tkinter import messagebox
@@ -53,6 +54,19 @@ def _notify_already_running() -> None:
 
 def main() -> int:
     """Run the Windows Agent in the logged-in user session."""
+    if "--reenter-setup" in sys.argv:
+        cfg_path = get_config_path(get_app_data_dir())
+        existing_cfg = load_config(cfg_path)
+        new_cfg = show_setup_window()
+        if new_cfg is None:
+            return 0
+        if existing_cfg is not None:
+            new_cfg.consent_accepted = existing_cfg.consent_accepted
+            new_cfg.consent_timestamp = existing_cfg.consent_timestamp
+            new_cfg.consent_version = existing_cfg.consent_version
+        save_config(new_cfg, cfg_path)
+        return 0
+
     app_dir = get_app_data_dir()
     logs_dir = get_logs_dir(app_dir)
     logger, mask_filter = configure_agent_logging(logs_dir)
@@ -186,13 +200,14 @@ def main() -> int:
         )
 
         def _reenter_credentials() -> None:
-            new_cfg = show_setup_window()
+            if getattr(sys, "frozen", False):
+                cmd = [sys.executable, "--reenter-setup"]
+            else:
+                cmd = [sys.executable, "-m", "scs_agent", "--reenter-setup"]
+            subprocess.run(cmd, check=False)
+            new_cfg = load_config(cfg_path)
             if new_cfg is None:
                 return
-            new_cfg.consent_accepted = config.consent_accepted
-            new_cfg.consent_timestamp = config.consent_timestamp
-            new_cfg.consent_version = config.consent_version
-            save_config(new_cfg, cfg_path)
             mask_filter.add_secret(new_cfg.api_key)
             mask_filter.add_secret(new_cfg.bridge_token)
             api_client.update_credentials(

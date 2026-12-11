@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/macros.html" import status_badge %}
+{% from "components/macros.html" import empty_state, status_badge %}
 {% block title %}User Management - Smart Campus Shield AI{% endblock %}
 {% block breadcrumb %}
 <nav aria-label="breadcrumb" class="mb-3">
@@ -10,7 +10,7 @@
 </nav>
 {% endblock %}
 {% block content %}
-<h1 class="h4 fw-bold mb-3">User Management</h1>
+<h1 class="h4 fw-bold mb-3">User Management &amp; API Credentials</h1>
 {% if error %}
   <div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>
 {% endif %}
@@ -18,12 +18,13 @@
   <div class="alert alert-success py-2 small" role="alert">{{ message }}</div>
 {% endif %}
 
+<!-- Create Single User -->
 <div class="scs-card p-3 mb-4">
-  <h2 class="h6 fw-bold mb-3">Create User</h2>
+  <h2 class="h6 fw-bold mb-3">Add User (Auto-generates <code>SCU-XXXX</code>)</h2>
   <form method="post" action="{{ url_for('admin_users.users_create') }}" class="row g-2 align-items-end">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
     <div class="col-12 col-md-3">
-      <label for="create-name" class="form-label small">Name</label>
+      <label for="create-name" class="form-label small">Full Name</label>
       <input id="create-name" name="name" type="text" class="form-control form-control-sm" required />
     </div>
     <div class="col-12 col-md-3">
@@ -34,7 +35,7 @@
       <label for="create-role" class="form-label small">Role</label>
       <select id="create-role" name="role" class="form-select form-select-sm">
         {% for r in roles %}
-          <option value="{{ r }}">{{ r }}</option>
+          <option value="{{ r }}">{{ role_labels.get(r, r) }} ({{ r }})</option>
         {% endfor %}
       </select>
     </div>
@@ -47,31 +48,150 @@
         <input id="create-force" name="must_change_password" type="checkbox" class="form-check-input" checked />
         <label for="create-force" class="form-check-label small">Force reset</label>
       </div>
-      <button type="submit" class="btn btn-primary btn-sm w-100">Create</button>
+      <button type="submit" class="btn btn-primary btn-sm w-100">Create User</button>
     </div>
   </form>
 </div>
 
-<div class="scs-card p-3">
-  <h2 class="h6 fw-bold mb-3">Existing Users</h2>
+<!-- Bulk CSV Upload -->
+<div class="scs-card p-3 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Bulk User Upload (CSV)</h2>
+      <div class="small text-muted">Format: <code>full_name,role</code> (optional <code>email</code>). Existing accounts are never overwritten.</div>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('admin_users.bulk_csv_template') }}" class="btn btn-outline-secondary btn-sm">Download CSV Template</a>
+      {% if bulk_result %}
+        <a href="{{ url_for('admin_users.bulk_csv_report') }}" class="btn btn-outline-primary btn-sm">Download Upload Report</a>
+      {% endif %}
+    </div>
+  </div>
+  <form method="post" action="{{ url_for('admin_users.bulk_csv_upload') }}" enctype="multipart/form-data" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="col-12 col-md-5">
+      <label for="bulk-csv-file" class="form-label small">CSV File (<code>.csv</code>, max 2 MB)</label>
+      <input id="bulk-csv-file" name="csv_file" type="file" accept=".csv,text/csv" class="form-control form-control-sm" required />
+    </div>
+    <div class="col-12 col-md-4">
+      <div class="form-check">
+        <input id="bulk-gen-keys" name="generate_api_keys" type="checkbox" class="form-check-input" />
+        <label for="bulk-gen-keys" class="form-check-label small">Generate unique <code>SC_API_...</code> keys for new users (shown once below)</label>
+      </div>
+    </div>
+    <div class="col-12 col-md-3">
+      <button type="submit" class="btn btn-primary btn-sm w-100">Upload CSV</button>
+    </div>
+  </form>
+
+  {% if bulk_result %}
+    <hr class="my-3" />
+    <div class="row g-3">
+      <div class="col-12 col-lg-6">
+        <h3 class="h6 fw-semibold text-success">Successful ({{ bulk_result.created_count }})</h3>
+        {% if bulk_result.successful %}
+          <div class="table-responsive">
+            <table class="table table-sm mb-0">
+              <thead><tr><th>Row</th><th>User ID</th><th>Name</th><th>Role</th><th>API Key (Shown Once)</th></tr></thead>
+              <tbody>
+                {% for s in bulk_result.successful %}
+                <tr>
+                  <td>{{ s.row }}</td>
+                  <td><code>{{ s.user_id }}</code></td>
+                  <td>{{ s.full_name }}</td>
+                  <td>{{ s.role }}</td>
+                  <td>
+                    {% if s.raw_api_key %}
+                      <code class="small">{{ s.raw_api_key }}</code>
+                    {% else %}
+                      <span class="text-muted small">-</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="small text-muted mb-0">No new users created.</p>
+        {% endif %}
+      </div>
+      <div class="col-12 col-lg-6">
+        <h3 class="h6 fw-semibold text-danger">Failed / Skipped ({{ bulk_result.failed_count }})</h3>
+        {% if bulk_result.failed %}
+          <div class="table-responsive">
+            <table class="table table-sm mb-0">
+              <thead><tr><th>Row</th><th>Name</th><th>Role</th><th>Reason</th></tr></thead>
+              <tbody>
+                {% for f in bulk_result.failed %}
+                <tr>
+                  <td>{{ f.row }}</td>
+                  <td>{{ f.full_name or "-" }}</td>
+                  <td>{{ f.role or "-" }}</td>
+                  <td class="small text-danger">{{ f.reason }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="small text-muted mb-0">No failed rows.</p>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+<!-- Search & User Directory -->
+<div class="scs-card p-3 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="h6 fw-bold mb-0">Users ({{ users|length }})</h2>
+    <form method="get" action="{{ url_for('admin_users.users_list') }}" class="d-flex flex-wrap gap-2 align-items-center">
+      <label for="user-search" class="visually-hidden">Search users</label>
+      <input id="user-search" name="q" type="search" value="{{ filters.q }}" placeholder="Search ID, name, email..." class="form-control form-control-sm w-auto" />
+      <label for="user-role-filter" class="visually-hidden">Filter by role</label>
+      <select id="user-role-filter" name="role" class="form-select form-select-sm w-auto">
+        <option value="">All Roles</option>
+        {% for r in all_roles %}
+          <option value="{{ r }}" {% if filters.role == r %}selected{% endif %}>{{ role_labels.get(r, r) }}</option>
+        {% endfor %}
+      </select>
+      <label for="user-status-filter" class="visually-hidden">Filter by status</label>
+      <select id="user-status-filter" name="status" class="form-select form-select-sm w-auto">
+        <option value="">All Status</option>
+        <option value="active" {% if filters.status == 'active' %}selected{% endif %}>Active</option>
+        <option value="inactive" {% if filters.status == 'inactive' %}selected{% endif %}>Inactive</option>
+      </select>
+      <button type="submit" class="btn btn-outline-primary btn-sm">Filter</button>
+      {% if filters.q or filters.role or filters.status %}
+        <a href="{{ url_for('admin_users.users_list') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+      {% endif %}
+    </form>
+  </div>
+
+  {% if users %}
   <div class="table-responsive">
     <table class="table table-sm table-hover align-middle mb-0">
       <thead class="table-light">
         <tr>
-          <th scope="col">Email</th>
-          <th scope="col">Name</th>
+          <th scope="col">User ID</th>
+          <th scope="col">Name &amp; Email</th>
           <th scope="col">Role</th>
           <th scope="col">Status</th>
-          <th scope="col">Must Change PW</th>
+          <th scope="col">Registered</th>
+          <th scope="col">Last Activity</th>
           <th scope="col">Actions</th>
         </tr>
       </thead>
       <tbody>
         {% for u in users %}
         <tr>
-          <td>{{ u.email }}</td>
-          <td>{{ u.name }}</td>
-          <td>{{ u.role }}</td>
+          <td><code>{{ u.user_id or "-" }}</code></td>
+          <td>
+            <div class="fw-semibold small">{{ u.name }}</div>
+            <div class="small text-muted">{{ u.email }}</div>
+          </td>
+          <td><span class="badge text-bg-light border">{{ role_labels.get(u.role, u.role) }}</span></td>
           <td>
             {% if u.is_active %}
               {{ status_badge("Active", "online") }}
@@ -79,31 +199,140 @@
               {{ status_badge("Inactive", "offline") }}
             {% endif %}
           </td>
-          <td>{{ "Yes" if u.must_change_password else "No" }}</td>
+          <td class="small text-muted">{{ u.created_at.strftime('%Y-%m-%d') if u.created_at else "-" }}</td>
+          <td class="small text-muted">
+            {% set act_ts = u.last_activity_at or u.last_login_at %}
+            {{ act_ts.strftime('%Y-%m-%d %H:%M') if act_ts else "Never" }}
+          </td>
           <td>
-            <form method="post" action="{{ url_for('admin_users.users_update', user_id=u._id) }}" class="d-flex flex-wrap gap-2 align-items-center">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-              <label for="role-{{ u._id }}" class="visually-hidden">Role for {{ u.email }}</label>
-              <select id="role-{{ u._id }}" name="role" class="form-select form-select-sm w-auto">
-                {% for r in roles %}
-                  <option value="{{ r }}" {% if u.role == r %}selected{% endif %}>{{ r }}</option>
-                {% endfor %}
-              </select>
-              <div class="form-check m-0">
-                <input id="active-{{ u._id }}" type="checkbox" name="is_active" class="form-check-input" {% if u.is_active %}checked{% endif %} />
-                <label for="active-{{ u._id }}" class="form-check-label small">Active</label>
-              </div>
-              <div class="form-check m-0">
-                <input id="reset-{{ u._id }}" type="checkbox" name="force_password_reset" class="form-check-input" />
-                <label for="reset-{{ u._id }}" class="form-check-label small">Force Reset</label>
-              </div>
-              <button type="submit" class="btn btn-outline-primary btn-sm">Save</button>
-            </form>
+            <div class="d-flex flex-wrap gap-1 align-items-center">
+              <form method="post" action="{{ url_for('admin_users.users_update', user_id=u._id) }}" class="d-flex flex-wrap gap-1 align-items-center">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="text" name="name" value="{{ u.name }}" class="form-control form-control-sm w-auto" style="max-width: 140px;" aria-label="Edit name for {{ u.email }}" />
+                <select id="role-{{ u._id }}" name="role" class="form-select form-select-sm w-auto" aria-label="Role for {{ u.email }}">
+                  {% for r in roles %}
+                    <option value="{{ r }}" {% if u.role == r %}selected{% endif %}>{{ role_labels.get(r, r) }}</option>
+                  {% endfor %}
+                </select>
+                <div class="form-check m-0">
+                  <input id="active-{{ u._id }}" type="checkbox" name="is_active" class="form-check-input" {% if u.is_active %}checked{% endif %} />
+                  <label for="active-{{ u._id }}" class="form-check-label small">Active</label>
+                </div>
+                <div class="form-check m-0">
+                  <input id="reset-{{ u._id }}" type="checkbox" name="force_password_reset" class="form-check-input" />
+                  <label for="reset-{{ u._id }}" class="form-check-label small">Reset PW</label>
+                </div>
+                <button type="submit" class="btn btn-outline-primary btn-sm">Save</button>
+              </form>
+
+              {% if u.user_id %}
+              <form method="post" action="{{ url_for('admin_users.api_key_generate', user_id=u._id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="btn btn-outline-secondary btn-sm" title="Generate API Key">New Key</button>
+              </form>
+              {% endif %}
+
+              {% if u._id|string != g.current_user._id|string %}
+              <form id="delete-user-form-{{ u._id }}" method="post" action="{{ url_for('admin_users.users_delete', user_id=u._id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="button"
+                        class="btn btn-outline-danger btn-sm js-delete-user-btn"
+                        data-form-id="delete-user-form-{{ u._id }}"
+                        data-user-label="{{ u.user_id or u.email }} ({{ u.name }})">
+                  Delete
+                </button>
+              </form>
+              {% endif %}
+            </div>
           </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+  {% else %}
+    {{ empty_state("No matching users found", "Adjust your search or create a new user account above.") }}
+  {% endif %}
 </div>
+
+<!-- API Credentials -->
+<div class="scs-card p-3">
+  <h2 class="h6 fw-bold mb-3">API Credentials (<code>SC_API_...</code>)</h2>
+  {% if credentials %}
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th scope="col">Credential ID</th>
+          <th scope="col">User ID</th>
+          <th scope="col">Label</th>
+          <th scope="col">Key Prefix</th>
+          <th scope="col">Status</th>
+          <th scope="col">Created</th>
+          <th scope="col">Revoked</th>
+          <th scope="col">Last Used</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in credentials %}
+        <tr>
+          <td><code>{{ c.credential_id }}</code></td>
+          <td><code>{{ c.user_id }}</code></td>
+          <td class="small">{{ c.label }}</td>
+          <td><code>{{ c.key_prefix }}...</code></td>
+          <td>
+            {% if c.is_active %}
+              {{ status_badge("Active", "online") }}
+            {% else %}
+              {{ status_badge("Revoked", "offline") }}
+            {% endif %}
+          </td>
+          <td class="small text-muted">{{ c.created_at.strftime('%Y-%m-%d %H:%M') if c.created_at else "-" }}</td>
+          <td class="small text-muted">{{ c.revoked_at.strftime('%Y-%m-%d %H:%M') if c.revoked_at else "-" }}</td>
+          <td class="small text-muted">{{ c.last_used_at.strftime('%Y-%m-%d %H:%M') if c.last_used_at else "Never" }}</td>
+          <td>
+            <div class="d-flex gap-1">
+              <form method="post" action="{{ url_for('admin_users.api_key_regenerate', credential_id=c.credential_id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="btn btn-outline-primary btn-sm">Regenerate</button>
+              </form>
+              {% if c.is_active %}
+              <form method="post" action="{{ url_for('admin_users.api_key_revoke', credential_id=c.credential_id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="btn btn-outline-danger btn-sm">Revoke</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state("No API credentials generated yet", "Use 'New Key' on any user row above to generate an SC_API_ credential.") }}
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts_extra %}
+<script>
+document.querySelectorAll(".js-delete-user-btn").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    var formId = btn.getAttribute("data-form-id");
+    var label = btn.getAttribute("data-user-label");
+    if (window.SCS && SCS.confirmAction) {
+      SCS.confirmAction({
+        title: "Delete User Account",
+        message: "Are you sure you want to delete " + label + "? Their User ID will never be reused.",
+        onConfirm: function () {
+          document.getElementById(formId).submit();
+        }
+      });
+    } else if (confirm("Delete " + label + "?")) {
+      document.getElementById(formId).submit();
+    }
+  });
+});
+</script>
 {% endblock %}

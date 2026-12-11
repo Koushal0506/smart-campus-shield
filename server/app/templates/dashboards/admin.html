@@ -35,6 +35,69 @@
   </div>
 </div>
 
+{% if ai_telemetry is defined %}
+{% if ai_telemetry.pending_faculty_mapping > 0 %}
+  <div class="alert alert-warning small mb-3" role="alert">
+    <strong>Faculty Mapping Missing:</strong> {{ ai_telemetry.pending_faculty_mapping }} incident notification(s) are pending faculty assignment. Review <a href="/notifications">Notifications</a> or <a href="/timetables">Timetables</a>.
+  </div>
+{% endif %}
+<div class="scs-card p-3 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h2 class="h6 fw-bold mb-0">Multi-Agent AI &amp; Automated Notification Status</h2>
+    <span class="badge text-bg-{{ 'success' if ai_telemetry.operational else 'danger' }}">
+      {{ "AI Operational" if ai_telemetry.operational else "AI Unavailable" }}
+    </span>
+  </div>
+  <div class="row g-2 small">
+    <div class="col-6 col-md-3"><strong>Processed Events:</strong> {{ ai_telemetry.processed_events }}</div>
+    <div class="col-6 col-md-3"><strong>Pending AI Review:</strong> {{ ai_telemetry.pending_ai_tasks }}</div>
+    <div class="col-6 col-md-3"><strong>Restricted Incidents:</strong> {{ ai_telemetry.restricted_detected }}</div>
+    <div class="col-6 col-md-3"><strong>Last Execution:</strong> {{ ai_telemetry.last_execution.strftime('%Y-%m-%d %H:%M UTC') if ai_telemetry.last_execution else 'None' }}</div>
+    <div class="col-12 col-md-6">
+      <strong>By Severity:</strong>
+      Critical={{ ai_telemetry.severity_counts.critical }},
+      High={{ ai_telemetry.severity_counts.high }},
+      Medium={{ ai_telemetry.severity_counts.medium }},
+      Low={{ ai_telemetry.severity_counts.low }}
+    </div>
+    <div class="col-12 col-md-6">
+      <strong>Notifications:</strong>
+      Sent={{ ai_telemetry.emails_sent }},
+      Pending={{ ai_telemetry.emails_pending }},
+      Failed={{ ai_telemetry.emails_failed }}
+    </div>
+  </div>
+</div>
+
+<div class="scs-card p-3 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h2 class="h6 fw-bold mb-0">Recent Blocked Websites</h2>
+    <a href="/detection/rules" class="small">Manage Rules &amp; Policies</a>
+  </div>
+  {% if ai_telemetry.recent_blocked_websites %}
+    <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Domain</th><th>Category</th><th>AI Conf</th><th>Risk</th><th>Device</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for b in ai_telemetry.recent_blocked_websites %}
+          <tr>
+            <td><a href="/incidents/{{ b._id }}"><code>{{ b.domain }}</code></a></td>
+            <td class="small">{{ b.category }} ({{ b.source or "rule" }})</td>
+            <td class="small">{{ (b.ml_confidence * 100)|round|int if b.ml_confidence is defined and b.ml_confidence else 100 }}%</td>
+            <td class="small">{{ b.risk_score }}/100</td>
+            <td class="small"><code>{{ b.device_id }}</code></td>
+            <td><span class="badge text-bg-danger">{{ b.block_status or b.auto_response_status }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_state("No automatically blocked websites yet", "Domains blocked by policy or AI classification will appear here.") }}
+  {% endif %}
+</div>
+{% endif %}
+
 <div class="row g-3 mb-4">
   <div class="col-12 col-lg-6">
     <div class="scs-card p-3 h-100">

@@ -135,12 +135,14 @@
       <thead class="table-light">
         <tr>
           <th scope="col">Device ID</th>
-          <th scope="col">Hostname</th>
+          <th scope="col">Device / Computer Name</th>
+          <th scope="col">Registered User ID</th>
+          <th scope="col">OS / Agent</th>
           <th scope="col">Lab</th>
           <th scope="col">Branch / Sec</th>
           <th scope="col">Connection</th>
-          <th scope="col">Account</th>
-          <th scope="col">Last Seen (UTC)</th>
+          <th scope="col">Registration Status</th>
+          <th scope="col">Last Heartbeat (UTC)</th>
           <th scope="col">Details</th>
         </tr>
       </thead>
@@ -148,7 +150,9 @@
         {% for d in devices %}
         <tr>
           <td><code>{{ d.device_id }}</code>{% if d.is_demo %} <span class="badge text-bg-warning">DEMO</span>{% endif %}</td>
-          <td>{{ d.hostname }}</td>
+          <td>{{ d.hostname_reported or d.hostname }}</td>
+          <td>{% if d.student_user_id %}<code>{{ d.student_user_id }}</code>{% else %}<span class="text-muted">Unassigned</span>{% endif %}</td>
+          <td class="small">{{ d.os_platform or '-' }} / {{ d.agent_version or '-' }}</td>
           <td>{{ d.lab_code }}</td>
           <td>{{ d.branch }} / {{ d.section }}</td>
           <td>{{ status_badge(d.online_status|capitalize, d.online_status) }}</td>

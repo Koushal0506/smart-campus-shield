@@ -54,6 +54,72 @@ def get_admin_summary() -> dict[str, int]:
     }
 
 
+def get_ai_agent_telemetry(db: Database | None = None) -> dict[str, Any]:
+    """Return real MongoDB counts for AI pipeline, severity breakdown, and email delivery."""
+    target_db = db if db is not None else get_db()
+    orch = get_ai_orchestrator()
+    routing = orch.get_routing_stats()
+    avail = orch.get_provider_availability()
+
+    pending_ai_tasks = target_db["ai_review_queue"].count_documents({"status": "needs_review"})
+    processed_events = target_db["activity"].count_documents({})
+    restricted_detected = target_db["incidents"].count_documents({})
+
+    sev_counts = {"critical": 0, "high": 0, "medium": 0, "low": 0}
+    for row in target_db["incidents"].aggregate([{"$group": {"_id": "$severity", "count": {"$sum": 1}}}]):
+        k = str(row.get("_id") or "").lower()
+        if k in sev_counts:
+            sev_counts[k] = int(row["count"])
+
+    emails_sent = target_db["email_logs"].count_documents({"status": "sent"})
+    emails_failed = target_db["email_logs"].count_documents({"status": "failed"})
+    emails_pending = target_db["email_logs"].count_documents({"status": {"$in": ["pending", "sending"]}})
+    pending_faculty_mapping = target_db["email_logs"].count_documents({"status": "pending_faculty_mapping"})
+
+    last_inc = target_db["incidents"].find_one({}, {"created_at": 1}, sort=[("created_at", DESCENDING)])
+    last_exec = last_inc.get("created_at") if last_inc else None
+
+    recent_blocked_websites = list(
+        target_db["incidents"]
+        .find(
+            {
+                "domain": {"$nin": [None, ""]},
+                "$or": [{"block_status": "auto_blocked"}, {"auto_response_status": "queued"}],
+            },
+            {
+                "domain": 1,
+                "category": 1,
+                "ml_confidence": 1,
+                "risk_score": 1,
+                "device_id": 1,
+                "branch": 1,
+                "section": 1,
+                "block_status": 1,
+                "auto_response_status": 1,
+                "source": 1,
+                "created_at": 1,
+            },
+        )
+        .sort("created_at", DESCENDING)
+        .limit(10)
+    )
+
+    return {
+        "operational": bool(avail.get("local_ml", {}).get("available")),
+        "last_execution": last_exec,
+        "pending_ai_tasks": int(pending_ai_tasks),
+        "processed_events": int(processed_events),
+        "restricted_detected": int(restricted_detected),
+        "severity_counts": sev_counts,
+        "emails_sent": int(emails_sent),
+        "emails_failed": int(emails_failed),
+        "emails_pending": int(emails_pending),
+        "pending_faculty_mapping": int(pending_faculty_mapping),
+        "provider_usage": routing.get("provider_usage_counts", {}),
+        "recent_blocked_websites": recent_blocked_websites,
+    }
+
+
 def get_admin_charts() -> dict[str, dict[str, list[Any]]]:
     """Return 7-day incident counts and device counts grouped by lab."""
     db = get_db()

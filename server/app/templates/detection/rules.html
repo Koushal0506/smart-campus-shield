@@ -65,8 +65,17 @@
       <h2 class="h6 fw-bold mb-2">Restricted Domains ({{ domains|length }})</h2>
       {% if domains %}
       <div class="table-responsive"><table class="table table-sm mb-0">
-        <thead><tr><th>Domain</th><th>Category</th><th></th></tr></thead>
-        <tbody>{% for d in domains %}<tr><td><code>{{ d.domain }}</code></td><td>{{ d.category }}</td><td>
+        <thead><tr><th>Domain</th><th>Category</th><th>Source</th><th>Status</th><th></th></tr></thead>
+        <tbody>{% for d in domains %}<tr>
+          <td><code>{{ d.domain }}</code></td>
+          <td>{{ d.category }}</td>
+          <td><span class="badge text-bg-light border">{{ d.source or "manual" }}</span></td>
+          <td><span class="badge text-bg-{{ 'success' if d.get('enabled', True) else 'secondary' }}">{{ "Enabled" if d.get('enabled', True) else "Disabled" }}</span></td>
+          <td class="d-flex gap-1">
+          <form method="post" action="{{ url_for('detection.rules_toggle_domain', item_id=d._id) }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" class="btn btn-outline-secondary btn-sm">{{ "Disable" if d.get('enabled', True) else "Enable" }}</button>
+          </form>
           <form method="post" action="{{ url_for('detection.rules_delete_item', collection_name='restricted_domains', item_id=d._id) }}" class="m-0">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" /><button class="btn btn-outline-danger btn-sm">Remove</button>
           </form></td></tr>{% endfor %}</tbody>

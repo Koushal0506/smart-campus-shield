@@ -40,14 +40,22 @@
             {{ status_badge("Stale", "offline") }}
           {% endif %}
         </dd>
+        <dt class="col-5 text-muted">Device ID</dt>
+        <dd class="col-7"><code>{{ device.device_id }}</code></dd>
+        <dt class="col-5 text-muted">Registered User ID</dt>
+        <dd class="col-7">{% if device.student_user_id %}<code>{{ device.student_user_id }}</code>{% else %}<span class="text-muted">Unassigned</span>{% endif %}</dd>
         <dt class="col-5 text-muted">Connection Status</dt>
         <dd class="col-7">{{ status_badge(device.online_status|capitalize, device.online_status) }}</dd>
-        <dt class="col-5 text-muted">Account State</dt>
+        <dt class="col-5 text-muted">Registration Status</dt>
         <dd class="col-7">{{ device.status }}</dd>
-        <dt class="col-5 text-muted">Registered Hostname</dt>
+        <dt class="col-5 text-muted">Device Name</dt>
         <dd class="col-7">{{ device.hostname }}</dd>
-        <dt class="col-5 text-muted">Reported Hostname</dt>
+        <dt class="col-5 text-muted">Computer Name</dt>
         <dd class="col-7">{{ device.hostname_reported or "Not reported yet" }}</dd>
+        <dt class="col-5 text-muted">Operating System</dt>
+        <dd class="col-7">{{ device.os_platform or "Not reported yet" }}</dd>
+        <dt class="col-5 text-muted">Branch / Section</dt>
+        <dd class="col-7">{{ device.branch or "-" }} / {{ device.section or "-" }}</dd>
         <dt class="col-5 text-muted">IP Address</dt>
         <dd class="col-7">{{ device.ip_address or "Not reported yet" }}</dd>
         <dt class="col-5 text-muted">Agent Version</dt>

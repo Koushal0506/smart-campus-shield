@@ -7,7 +7,35 @@ VALID_ROLES: tuple[str, ...] = (
     "college_admin",
     "faculty",
     "lab_admin",
+    "user",
 )
+
+ROLE_LABELS: dict[str, str] = {
+    "super_admin": "Super Admin",
+    "college_admin": "Admin",
+    "faculty": "Faculty",
+    "lab_admin": "Lab Admin",
+    "user": "User",
+}
+
+_ROLE_ALIASES: dict[str, str] = {
+    "super_admin": "super_admin",
+    "super admin": "super_admin",
+    "superadmin": "super_admin",
+    "college_admin": "college_admin",
+    "college admin": "college_admin",
+    "admin": "college_admin",
+    "faculty": "faculty",
+    "lab_admin": "lab_admin",
+    "lab admin": "lab_admin",
+    "user": "user",
+}
+
+
+def normalize_role(raw_role: str | None) -> str:
+    """Normalize a role name or display label to a canonical role key."""
+    key = str(raw_role or "").strip().lower().replace("-", " ")
+    return _ROLE_ALIASES.get(key, key)
 
 ALL_PERMISSIONS: frozenset[str] = frozenset(
     {
@@ -77,6 +105,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "commands.close_tab",
         }
     ),
+    "user": frozenset(),
 }
 
 

@@ -14,7 +14,13 @@
 {% if message %}<div class="alert alert-success py-2 small" role="alert">{{ message }}</div>{% endif %}
 
 <div class="scs-card p-3 mb-4">
-  <h2 class="h6 fw-bold mb-2">Send Test Email</h2>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h2 class="h6 fw-bold mb-0">SMTP Diagnostics &amp; Test Email</h2>
+    <form method="post" action="{{ url_for('notifications.notifications_test_connection') }}" class="m-0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="btn btn-outline-secondary btn-sm">Test SMTP Connection &amp; Auth</button>
+    </form>
+  </div>
   <form method="post" action="{{ url_for('notifications.notifications_test') }}" class="row g-2 align-items-end">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
     <div class="col-12 col-md-5"><label for="test-recip" class="form-label small">Recipient Email</label><input id="test-recip" name="recipient" type="email" class="form-control form-control-sm" required /></div>
@@ -26,10 +32,16 @@
   <h2 class="h6 fw-bold mb-2">Notification History ({{ logs|length }})</h2>
   {% if logs %}
   <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
-    <thead><tr><th>Recipient</th><th>Incident</th><th>Status</th><th>Attempts</th><th>Created (UTC)</th><th>Error Summary</th><th></th></tr></thead>
+    <thead><tr><th>Recipient</th><th>Context / Category</th><th>Status</th><th>Attempts</th><th>Created (UTC)</th><th>Error Summary</th><th></th></tr></thead>
     <tbody>{% for row in logs %}<tr>
       <td>{{ row.recipient }}</td>
-      <td><a href="{{ url_for('incidents.incident_detail', incident_id=row.incident_id) }}"><code>{{ row.incident_id }}</code></a></td>
+      <td>
+        {% if row.incident_id %}
+          <a href="{{ url_for('incidents.incident_detail', incident_id=row.incident_id) }}"><code>{{ row.incident_id }}</code></a>
+        {% else %}
+          <span class="small">{{ row.category or row.subject or "-" }}</span>
+        {% endif %}
+      </td>
       <td><code>{{ row.status }}</code></td>
       <td>{{ row.attempts }}</td>
       <td class="small text-muted">{{ row.created_at.strftime('%Y-%m-%d %H:%M:%S') if row.created_at else '-' }}</td>

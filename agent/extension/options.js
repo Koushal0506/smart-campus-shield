@@ -21,7 +21,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
     await chrome.storage.local.set({ bridge_port: port, bridge_token: token });
+    try {
+      await chrome.runtime.sendMessage({ type: "sync_now" });
+    } catch (_) {
+      // Service worker will sync on next tab event or alarm.
+    }
     statusEl.style.color = "#15803d";
-    statusEl.textContent = "Testing settings saved. Badge will update on next event or alarm.";
+    statusEl.textContent = "Settings saved and synced with local agent bridge.";
   });
 });

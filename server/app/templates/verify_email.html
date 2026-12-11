@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Email Verification - Smart Campus Shield AI{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width: 560px;">
+  <div class="scs-card p-4">
+    <h1 class="h4 fw-bold mb-2">Email Verification</h1>
+    {% if success %}
+      <div class="alert alert-success small">{{ message }}</div>
+    {% else %}
+      <div class="alert alert-danger small">{{ message }}</div>
+    {% endif %}
+    <a href="{{ url_for('public.landing') }}" class="btn btn-primary btn-sm">Return to Home</a>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Smart Campus Shield AI — Authorized Lab Monitoring &amp; Cybersecurity{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width: 1120px;">
+
+  <!-- Hero Section -->
+  <section class="scs-card p-4 p-md-5 mb-4 bg-dark text-white border-0">
+    <div class="row align-items-center g-4">
+      <div class="col-12 col-lg-8">
+        <span class="badge text-bg-primary mb-2">Authorized College Lab Security</span>
+        <h1 class="display-6 fw-bold mb-3">Smart Campus Shield AI</h1>
+        <p class="lead text-light opacity-75 mb-4">
+          An AI-assisted cybersecurity and computer monitoring platform built for authorized college computer labs,
+          protecting workstations against restricted activity, policy violations, and anomalous behavior.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+          {% if g.current_user %}
+            <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary">Open Dashboard</a>
+          {% else %}
+            <a href="{{ url_for('auth.login') }}" class="btn btn-primary">Admin / Staff Login</a>
+          {% endif %}
+          <a href="#features" class="btn btn-outline-light">Explore Features</a>
+        </div>
+      </div>
+      <div class="col-12 col-lg-4">
+        <div class="p-3 rounded border border-secondary bg-black bg-opacity-25 small">
+          <div class="fw-semibold text-info mb-2">System Architecture</div>
+          <ul class="mb-0 ps-3">
+            <li>Centralized Flask &amp; MongoDB SOC Backend</li>
+            <li>Local ML + Optional Gemini / Groq AI Analysis</li>
+            <li>Authorized Lab Endpoint Telemetry</li>
+            <li>Role-Based Admin &amp; Faculty Dashboards</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- About Section -->
+  <section id="about" class="scs-card p-4 mb-4">
+    <h2 class="h5 fw-bold mb-2">About Smart Campus Shield AI</h2>
+    <p class="text-muted mb-0">
+      Smart Campus Shield AI is an authorized college lab cybersecurity and academic integrity system.
+      It pairs lightweight endpoint agents with a centralized Flask &amp; MongoDB security operations dashboard,
+      giving faculty and lab administrators real-time visibility into lab workstation health, active sessions,
+      restricted websites/applications, and AI-assisted incident triage—without collecting personal files,
+      passwords, or private messages.
+    </p>
+  </section>
+
+  <!-- Main Features -->
+  <section id="features" class="mb-4">
+    <h2 class="h5 fw-bold mb-3">Core Capabilities</h2>
+    <div class="row g-3">
+      {% set features = [
+        ("Computer Activity Monitoring", "Tracks active workstation heartbeats, session status, and foreground application usage in authorized labs."),
+        ("Application Activity Monitoring", "Identifies restricted executables and policy-violating software during scheduled lab sessions."),
+        ("Restricted Website Detection", "Detects visits to restricted domains via the Chrome Manifest V3 extension bridge without storing query strings."),
+        ("Suspicious Activity Detection", "Combines rule-based matching with continuous 2-minute streak detection and cooldown deduplication."),
+        ("AI-Assisted Security Analysis", "Uses local TF-IDF/LogisticRegression classification, IsolationForest anomaly detection, and optional Gemini/Groq explanations."),
+        ("Real-Time Security Alerts", "Streams live incidents to the SOC dashboard and sends scoped email notifications to assigned faculty."),
+        ("Device Health Monitoring", "Monitors CPU, memory, disk usage, and agent tamper events across registered workstations."),
+        ("Faculty & Admin Dashboard", "Role-based workspaces for Super Admins, College Admins, Lab Admins, and Faculty."),
+        ("Branch & Section Monitoring", "Maps incidents and devices to college branches, sections, and approved lab timetables.")
+      ] %}
+      {% for title, desc in features %}
+        <div class="col-12 col-md-6 col-lg-4">
+          <div class="scs-card p-3 h-100">
+            <h3 class="h6 fw-bold mb-1">{{ title }}</h3>
+            <p class="small text-muted mb-0">{{ desc }}</p>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Public Footer Links -->
+  <section class="scs-card p-3 small text-muted d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <strong>Smart Campus Shield AI</strong> &middot; Authorized Campus Cybersecurity System
+    </div>
+    <div class="d-flex flex-wrap gap-3">
+      <a href="#about">About</a>
+      <a href="#features">Features</a>
+      <a href="{{ url_for('public.privacy_policy') }}">Privacy Policy</a>
+      <a href="{{ url_for('public.terms_of_use') }}">Terms of Use</a>
+      <a href="{{ url_for('auth.login') }}">Admin Login</a>
+    </div>
+  </section>
+</div>
+{% endblock %}
