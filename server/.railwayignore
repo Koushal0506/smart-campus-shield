@@ -10,5 +10,5 @@ logs/
 uploads/*
 !uploads/.gitkeep
 ml_models/*.joblib
-releases/windows/*.zip
+releases/windows/SmartCampusShield_Windows_x64.zip
 releases/*/*.exe

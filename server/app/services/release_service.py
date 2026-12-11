@@ -122,9 +122,13 @@ def sync_local_releases(*, db: Database | None = None) -> list[dict[str, Any]]:
             "platform": "windows",
             "version": "0.2.0-phase2",
             "format": ".zip",
-            "relative_path": "windows/SmartCampusShield_Windows_x64.zip",
+            "relative_path": (
+                "windows/SmartCampusShield_Windows_x64.zip"
+                if (RELEASES_ROOT / "windows/SmartCampusShield_Windows_x64.zip").is_file()
+                else "windows/SmartCampusShield_Windows_Installer.zip"
+            ),
             "requirements": "Windows 10 / 11 (x64)",
-            "notes": "Bundled Windows agent executable, dependencies, install/uninstall scripts, and Chrome extension.",
+            "notes": "Windows agent package, install/start scripts, and Chrome extension.",
         },
         {
             "platform": "linux",
