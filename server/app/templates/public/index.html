@@ -19,6 +19,7 @@
           {% else %}
             <a href="{{ url_for('auth.login') }}" class="btn btn-primary">Admin / Staff Login</a>
           {% endif %}
+          <a href="#downloads" class="btn btn-success">Download Agent</a>
           <a href="#features" class="btn btn-outline-light">Explore Features</a>
         </div>
       </div>
@@ -74,6 +75,58 @@
     </div>
   </section>
 
+  <!-- Agent Downloads Section -->
+  <section id="downloads" class="scs-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h2 class="h5 fw-bold mb-1">Download Monitoring Agent</h2>
+        <p class="small text-muted mb-0">
+          Verified endpoint packages built from this repository. After installing, enter your assigned Device ID, API Key, and server URL.
+        </p>
+      </div>
+    </div>
+    <div class="row g-3">
+      {% for item in platforms %}
+        <div class="col-12 col-md-6">
+          <div class="border rounded p-3 h-100 d-flex flex-column justify-content-between">
+            <div>
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <h3 class="h6 fw-bold mb-0">{{ item.name }}</h3>
+                {% if item.available %}
+                  <span class="badge text-bg-success">v{{ item.release.version }} ({{ item.format }})</span>
+                {% else %}
+                  <span class="badge text-bg-secondary">Unavailable</span>
+                {% endif %}
+              </div>
+              <p class="small text-muted mb-2">{{ item.notes }}</p>
+              <p class="small text-muted mb-2"><strong>Requirements:</strong> {{ item.requirements }}</p>
+              {% if item.available %}
+                <p class="small text-muted mb-2">
+                  <strong>File:</strong> <code>{{ item.release.filename }}</code>
+                  ({{ (item.release.file_size_bytes / (1024 * 1024))|round(2) }} MB)
+                </p>
+              {% endif %}
+            </div>
+            {% if item.available %}
+              <a href="{{ url_for('public.download_release', release_id=item.release.release_id) }}"
+                 class="btn btn-primary btn-sm mt-2">
+                Download for {{ item.platform|capitalize }}
+              </a>
+            {% else %}
+              <button type="button" class="btn btn-outline-secondary btn-sm mt-2" disabled>
+                Not Available Yet
+              </button>
+            {% endif %}
+          </div>
+        </div>
+      {% else %}
+        <div class="col-12">
+          <p class="small text-muted mb-0">No verified agent packages are currently published on this server.</p>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
   <!-- Public Footer Links -->
   <section class="scs-card p-3 small text-muted d-flex flex-wrap justify-content-between align-items-center gap-2">
     <div>
@@ -82,6 +135,7 @@
     <div class="d-flex flex-wrap gap-3">
       <a href="#about">About</a>
       <a href="#features">Features</a>
+      <a href="#downloads">Download Agent</a>
       <a href="{{ url_for('public.privacy_policy') }}">Privacy Policy</a>
       <a href="{{ url_for('public.terms_of_use') }}">Terms of Use</a>
       <a href="{{ url_for('auth.login') }}">Admin Login</a>
