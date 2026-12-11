@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/(.*)",
-      "destination": "https://REPLACE_WITH_YOUR_RAILWAY_DOMAIN.up.railway.app/$1"
+      "destination": "https://scs-web-production-efe9dc44.up.railway.app/$1"
     }
   ],
   "headers": [
