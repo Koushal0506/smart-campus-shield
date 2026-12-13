@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from bson import ObjectId
-from flask import Blueprint, g, redirect, render_template, request, url_for
+from flask import Blueprint, g, jsonify, redirect, render_template, request, url_for
 
 from app.ai.classifier import rollback_classifier, train_classifier
+from app.ai.model_lifecycle import load_active_model, predict_and_log, retrain_with_promotion_gate
 from app.ai.orchestrator import get_ai_orchestrator
 from app.models.db import get_db
 from app.security.decorators import permission_required
@@ -321,3 +322,43 @@ def detection_settings_save():
         outcome="success",
     )
     return redirect(url_for("detection.rules_index", message="Real-time detection settings saved."))
+
+
+@detection_bp.get("/api/ml/models")
+@permission_required("settings.manage")
+def api_ml_models():
+    """List registered ML model versions in MongoDB ai_models."""
+    db = get_db()
+    rows = []
+    for doc in db["ai_models"].find({}, {"_id": 0, "gridfs_id": 0}).sort("trained_at", -1).limit(20):
+        if doc.get("trained_at"):
+            doc["trained_at"] = doc["trained_at"].isoformat()
+        if doc.get("demoted_at"):
+            doc["demoted_at"] = doc["demoted_at"].isoformat()
+        rows.append(doc)
+    return jsonify({"ok": True, "models": rows}), 200
+
+
+@detection_bp.post("/api/ml/retrain")
+@permission_required("settings.manage")
+def api_ml_retrain():
+    """Manual-triggered retraining with fixed-test-set promotion gate."""
+    res = retrain_with_promotion_gate(db=get_db())
+    log_event(
+        actor_id=g.current_user.get("_id"),
+        action="ml_model_retrained",
+        target=res["version"],
+        ip=request.remote_addr,
+        outcome="success",
+        details={"promoted": res["promoted"], "reason": res["promotion_reason"]},
+    )
+    return jsonify({"ok": True, **res}), 200
+
+
+@detection_bp.post("/api/ml/predict")
+@permission_required("devices.view")
+def api_ml_predict():
+    """Lightweight Flask inference endpoint using startup-loaded active model."""
+    payload = request.get_json(silent=True) or {}
+    result = predict_and_log(payload, db=get_db())
+    return jsonify(result), (200 if result.get("ok") else 503)

@@ -308,6 +308,27 @@ def ensure_indexes(
             name="uniq_student_reg_enrollment_no",
         )
     )
+
+    # Step 6: Persistent AI model registry & separate AI predictions log.
+    created.append(
+        target_db["ai_models"].create_index(
+            [("version", ASCENDING)],
+            unique=True,
+            name="uniq_ai_models_version",
+        )
+    )
+    created.append(
+        target_db["ai_models"].create_index(
+            [("model_type", ASCENDING), ("is_active", ASCENDING)],
+            name="idx_ai_models_type_active",
+        )
+    )
+    created.append(
+        target_db["ai_predictions"].create_index(
+            [("device_id", ASCENDING), ("created_at", DESCENDING)],
+            name="idx_ai_predictions_device_ts",
+        )
+    )
     created.append(
         target_db["student_registrations"].create_index(
             [("email", ASCENDING)],

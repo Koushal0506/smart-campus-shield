@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "SmartCampusShieldActivitySample",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "app_exe",
+    "window_category_hint",
+    "domain",
+    "timestamp",
+    "duration",
+    "lab_id",
+    "pseudonymous_device_id",
+    "hour_of_day",
+    "day_of_week",
+    "session_context",
+    "domain_freq_device",
+    "app_freq_device",
+    "app_switch_count",
+    "verified_label",
+    "label_source",
+    "consent_verified",
+    "anonymized"
+  ],
+  "properties": {
+    "app_exe": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "window_category_hint": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "domain": {
+      "type": "string",
+      "maxLength": 253
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "duration": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400
+    },
+    "lab_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "pseudonymous_device_id": {
+      "type": "string",
+      "pattern": "^dev_[a-f0-9]{16}$"
+    },
+    "hour_of_day": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 23
+    },
+    "day_of_week": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6
+    },
+    "session_context": {
+      "type": "string",
+      "enum": [
+        "off_hours",
+        "open_lab",
+        "scheduled_lab"
+      ]
+    },
+    "domain_freq_device": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "app_freq_device": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "app_switch_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "verified_label": {
+      "type": "string",
+      "enum": [
+        "Educational",
+        "Programming",
+        "Research",
+        "General Browsing",
+        "Entertainment",
+        "Gaming",
+        "Restricted",
+        "Suspicious",
+        "Unknown"
+      ]
+    },
+    "label_source": {
+      "type": "string",
+      "enum": [
+        "admin_verified",
+        "policy_seed",
+        "synthetic"
+      ]
+    },
+    "consent_verified": {
+      "type": "boolean",
+      "const": true
+    },
+    "anonymized": {
+      "type": "boolean",
+      "const": true
+    }
+  }
+}

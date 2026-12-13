@@ -10,6 +10,7 @@ from flask import Flask, g, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.ai.classifier import train_classifier
+from app.ai.model_lifecycle import load_active_model
 from app.config import resolve_config
 from app.errors import register_error_handlers
 from app.extensions import csrf, limiter, socketio
@@ -118,6 +119,7 @@ def create_app(config_name: str | None = None) -> Flask:
     __import__("app.routes.realtime")
     if not app.config.get("TESTING", False):
         try:
+            load_active_model()
             recover_pending_email_jobs()
         except Exception:
             pass
